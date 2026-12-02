@@ -182,8 +182,22 @@
                                             BorderThickness="0"
                                             Cursor="Hand"
                                             ToolTip="Filter this column">
+                                        <!-- Dim until the header is hovered. This lives in a Style
+                                             rather than an inline Opacity because a local value
+                                             outranks the template trigger below. -->
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Opacity" Value="0.3"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridColumnHeader}}"
+                                                                 Value="True">
+                                                        <Setter Property="Opacity" Value="1"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
                                         <Path Data="M 0,0 H 7 L 4.5,3.5 V 7 H 2.5 V 3.5 Z"
-                                              Fill="White" Width="7" Height="7" Stretch="Fill" Opacity="0.75"/>
+                                              Fill="White" Width="7" Height="7" Stretch="Fill" Opacity="0.9"/>
                                     </Button>
                                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                       VerticalAlignment="Center"/>
@@ -214,9 +228,6 @@
             <Setter Property="Background" Value="White"/>
             <Setter Property="Foreground" Value="{StaticResource YakultTextDarkBrush}"/>
             <Style.Triggers>
-                <Trigger Property="ItemsControl.AlternationIndex" Value="1">
-                    <Setter Property="Background" Value="{StaticResource YakultSurfaceMutedBrush}"/>
-                </Trigger>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="{StaticResource YakultAccentTintBrush}"/>
                 </Trigger>
@@ -234,9 +245,11 @@
         </Style>
 
         <Style TargetType="DataGridCell">
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding"         Value="0"/>
-            <Setter Property="Foreground"      Value="{StaticResource YakultTextDarkBrush}"/>
+            <Setter Property="BorderThickness"            Value="0"/>
+            <Setter Property="Padding"                    Value="0"/>
+            <Setter Property="Foreground"                 Value="{StaticResource YakultTextDarkBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment"   Value="Center"/>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
                     <Setter Property="Background"  Value="Transparent"/>
@@ -388,10 +401,10 @@
                   Background="White"
                   BorderBrush="{StaticResource YakultBorderBrush}"
                   BorderThickness="0"
-                  GridLinesVisibility="All"
-                  HorizontalGridLinesBrush="{StaticResource YakultBorderBrush}"
-                  VerticalGridLinesBrush="{StaticResource YakultBorderBrush}"
-                  AlternationCount="2"
+                  GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="#EDF0F4"
+                  RowHeight="42"
+                  ColumnHeaderHeight="38"
                   CanUserAddRows="False"
                   CanUserDeleteRows="False"
                   AutoGenerateColumns="False"
@@ -414,65 +427,157 @@
             </DataGrid.Resources>
             <DataGrid.Columns>
 
-                <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="*">
+                <!-- Star widths + MinWidths keep the whole grid on screen: the fixed
+                     180/160/130/100 widths used to overflow the page and push the
+                     Username column out of view. -->
+                <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="1.5*" MinWidth="140">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Padding"      Value="4,6,4,6"/>
-                            <Setter Property="FontWeight"   Value="SemiBold"/>
-                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Padding"           Value="12,0"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="FontWeight"        Value="SemiBold"/>
+                            <Setter Property="TextTrimming"      Value="CharacterEllipsis"/>
+                            <Setter Property="ToolTip"           Value="{Binding Username}"/>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
 
-                <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="180">
+                <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="1.8*" MinWidth="150">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Padding"      Value="4,6,4,6"/>
-                            <Setter Property="Foreground"   Value="{StaticResource YakultTextMutedBrush}"/>
-                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Padding"           Value="12,0"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="FontSize"          Value="11.5"/>
+                            <Setter Property="Foreground"        Value="{StaticResource YakultTextMutedBrush}"/>
+                            <Setter Property="TextTrimming"      Value="CharacterEllipsis"/>
+                            <Setter Property="ToolTip"           Value="{Binding Email}"/>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
 
-                <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="160">
+                <DataGridTextColumn Header="Employee" Binding="{Binding EmployeeName}" Width="1.4*" MinWidth="130">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Padding"      Value="4,6,4,6"/>
-                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Padding"           Value="12,0"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="TextTrimming"      Value="CharacterEllipsis"/>
+                            <Setter Property="ToolTip"           Value="{Binding EmployeeName}"/>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
 
-                <DataGridTextColumn Header="Roles" Binding="{Binding Roles}" Width="*">
+                <DataGridTextColumn Header="Roles" Binding="{Binding Roles}" Width="1.8*" MinWidth="150">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Padding"      Value="4,6,4,6"/>
-                            <Setter Property="Foreground"   Value="{StaticResource YakultTextMutedBrush}"/>
-                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Padding"           Value="12,0"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="FontSize"          Value="11.5"/>
+                            <Setter Property="Foreground"        Value="{StaticResource YakultTextMutedBrush}"/>
+                            <Setter Property="TextTrimming"      Value="CharacterEllipsis"/>
+                            <Setter Property="ToolTip"           Value="{Binding Roles}"/>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
 
-                <DataGridTextColumn Header="Last Login" Binding="{Binding LastLoginDisplay}" Width="130">
+                <DataGridTemplateColumn Header="AD Account" Width="1.5*" MinWidth="150">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Grid Margin="12,0" VerticalAlignment="Center" ToolTip="{Binding AdAccountDisplay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Ellipse Grid.Column="0" Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#C7CFD9"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAdLinked}" Value="True">
+                                                    <Setter Property="Fill" Value="#2E9E5B"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding AdAccountDisplay}"
+                                           FontFamily="Segoe UI" FontSize="11.5"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource YakultTextMutedBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAdLinked}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource YakultTextDarkBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn Header="Last Login" Binding="{Binding LastLoginDisplay}" Width="1.1*" MinWidth="105">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Padding"      Value="4,6,4,6"/>
-                            <Setter Property="Foreground"   Value="{StaticResource YakultTextMutedBrush}"/>
-                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Padding"           Value="12,0"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="FontSize"          Value="11.5"/>
+                            <Setter Property="Foreground"        Value="{StaticResource YakultTextMutedBrush}"/>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
 
-                <DataGridTextColumn Header="Status" Binding="{Binding StatusDisplay}" Width="100">
-                    <DataGridTextColumn.ElementStyle>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Padding"             Value="4,6,4,6"/>
-                            <Setter Property="HorizontalAlignment" Value="Center"/>
-                            <Setter Property="FontWeight"          Value="SemiBold"/>
-                            <Setter Property="TextWrapping"        Value="Wrap"/>
-                        </Style>
-                    </DataGridTextColumn.ElementStyle>
-                </DataGridTextColumn>
+                <DataGridTemplateColumn Header="Status" Width="1*" MinWidth="118">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="9" Padding="8,3" Margin="10,0"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#ECEFF1"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding StatusDisplay}" Value="Active">
+                                                <Setter Property="Background" Value="#E6F4EA"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StatusDisplay}" Value="Developer">
+                                                <Setter Property="Background" Value="#F0E9F9"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StatusDisplay}" Value="Reset Req'd">
+                                                <Setter Property="Background" Value="#FFF3E0"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+
+                                <TextBlock Text="{Binding StatusDisplay}"
+                                           FontFamily="Segoe UI" FontSize="10.5" FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#607D8B"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding StatusDisplay}" Value="Active">
+                                                    <Setter Property="Foreground" Value="#1E7B45"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding StatusDisplay}" Value="Developer">
+                                                    <Setter Property="Foreground" Value="#6A3FA0"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding StatusDisplay}" Value="Reset Req'd">
+                                                    <Setter Property="Foreground" Value="#B26A00"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
 
             </DataGrid.Columns>
         </DataGrid>

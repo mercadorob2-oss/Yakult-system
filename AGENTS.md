@@ -70,6 +70,36 @@ Use `SubType`:
 - `dbo.Title` columns: `TitleId`, `Code`, `Description` — **not** `TitleName`
 - Join to get a title: `LEFT JOIN dbo.Title t ON e.TitleId = t.TitleId`, then select `t.Code` (preferred display value)
 
+## dbo.[User] — encrypted INSTEAD OF UPDATE guard silently drops unlisted columns
+
+`dbo.[User]` carries `trg_User_PrivilegeFlagsGuard`, an **encrypted** `INSTEAD OF UPDATE` trigger. It re-issues every update itself with an **explicit column list** captured when the trigger was written. Any column added to `[User]` afterwards is silently discarded:
+
+- no error is raised,
+- `ExecuteNonQuery` still reports 1 row affected, so the app shows "User account updated successfully",
+- the value simply stays `NULL`/unchanged.
+
+This is exactly what happened to `AdAccountSid`/`AdAccountName` from `Migration_User_AddAdAccountLink.sql` — the AD "Resolve and link" dialog worked, the SID reached the `UPDATE`, and the trigger dropped it.
+
+**The trigger is a real security control, not a bug to delete.** It also reverts `IsDeveloper`/`IsSuperAdmin` changes made by the app's DB login (`remote_user`). Do not drop, disable or blindly rewrite it. It is `WITH ENCRYPTION`, so `OBJECT_DEFINITION`, `sys.sql_modules` and SSMS "Script as" all return nothing, and `remote_user` is only `db_owner` (no DAC). Its source is the gitignored `Migration_User_CreateTrigger_PrivilegeFlagsGuard.sql`.
+
+**Current design:** AD links live in `dbo.UserAdAccountLink` (migration `Migration_UserAdAccountLink_CreateTable.sql`) — `UserId` PK/FK, `AdAccountName`, `AdAccountSid` (unique index), audit dates. Written by `UserAccountManagementPage.cs` (`UserAccountEditDialog`), read by the portal's `AuthenticateWindowsAccountAsync` in `Yakult.SystemsPortal\Repositories\UserRepository.cs`. The legacy `[User].AdAccountName`/`AdAccountSid` columns are dead weight and must not be read: an unlink deletes the link row but cannot clear the legacy column, so reading it would resurrect unlinked accounts.
+
+**Rule:** adding a column to `dbo.[User]` will NOT persist through `UPDATE`. Either store it in a child table, or obtain the guard's source script and add it to the trigger's column list first.
+
+**Detecting which columns an encrypted trigger touches** (works without decrypting):
+
+```sql
+SELECT DISTINCT c.name AS referenced_column
+FROM sys.sql_dependencies d
+JOIN sys.columns c
+  ON c.object_id  = d.referenced_major_id
+ AND c.column_id  = d.referenced_minor_id
+WHERE d.object_id = OBJECT_ID('dbo.trg_User_PrivilegeFlagsGuard')
+ORDER BY c.name;
+```
+
+Then confirm any suspicion with a rolled-back transaction: `BEGIN TRAN; UPDATE dbo.[User] SET Col = ... WHERE UserId = n; SELECT Col ...; ROLLBACK;`
+
 ## Session & Permissions
 
 - `AppSession.cs` — static session state set at login

@@ -137,7 +137,11 @@ public class UserRepository : IUserRepository
             FROM dbo.[User] u
             LEFT JOIN dbo.AccountLevel al_override ON u.LevelId = al_override.LevelId
             LEFT JOIN dbo.Employee e ON u.EmpId = e.EmpId
-            WHERE u.AdAccountSid = @Sid;";
+            -- The AD link is stored here, not on dbo.[User]: that table carries an
+            -- INSTEAD OF UPDATE trigger that silently drops AdAccountName/AdAccountSid,
+            -- and reading the legacy column would keep unlinked accounts authenticating.
+            INNER JOIN dbo.UserAdAccountLink adl ON adl.UserId = u.UserId
+            WHERE adl.AdAccountSid = @Sid;";
 
         using var cmd = new SqlCommand(sql, con);
         cmd.Parameters.AddWithValue("@Sid", securityIdentifier);
