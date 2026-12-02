@@ -1,0 +1,956 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request IT Equipment - Yakult Employee Portal</title>
+<link rel="stylesheet" href="../../Yakult.SystemsPortal/wwwroot/css/site.css">
+<link rel="stylesheet" href="../../Yakult.SystemsPortal/wwwroot/css/public-portal.css">
+<link rel="stylesheet" href="../../Yakult.SystemsPortal/wwwroot/css/employee-resources.css">
+<link rel="stylesheet" href="../../Yakult.SystemsPortal/wwwroot/css/demo-data.css">
+<style>
+  /* ────────────────────────────────────────────────────────────────
+     Page-scoped styles. Colours, type and spacing all come from the
+     public portal tokens in public-portal.css.
+     ──────────────────────────────────────────────────────────────── */
+
+  .req-page { padding-block: 38px 72px; }
+
+  /* prototype banner */
+  .req-proto {
+    display: flex; align-items: flex-start; gap: 12px;
+    margin-bottom: 26px; padding: 13px 16px;
+    border: 1px solid #f0c8ca; border-left: 4px solid var(--portal-red);
+    border-radius: 10px; background: var(--portal-red-soft);
+  }
+  .req-proto__tag {
+    flex: 0 0 auto; margin-top: 1px; padding: 3px 8px;
+    border-radius: 999px; background: var(--portal-red); color: #fff;
+    font-size: .56rem; font-weight: 900; letter-spacing: .08em;
+  }
+  .req-proto p { margin: 0; color: var(--portal-muted); font-size: .74rem; line-height: 1.55; }
+  .req-proto strong { display: block; color: var(--portal-navy); font-size: .78rem; }
+
+  /* section heading */
+  .req-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 26px; margin-bottom: 20px;
+  }
+  .req-head h2 {
+    margin: 0; color: var(--portal-navy);
+    font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; letter-spacing: -.025em;
+  }
+  .req-head p { max-width: 680px; margin: 7px 0 0; color: var(--portal-muted); font-size: .82rem; }
+  .req-head__aside {
+    flex: 0 0 auto; display: grid; justify-items: end; gap: 1px;
+    padding-bottom: 3px; text-align: right;
+  }
+  .req-head__aside strong {
+    color: var(--portal-red-dark); font-size: 1.45rem; line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .req-head__aside span { color: var(--portal-muted); font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+
+  /* ── step 1 : search ─────────────────────────────────────────── */
+  .req-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 18px; padding: 16px 2px 10px;
+    color: var(--portal-muted); font-size: .7rem;
+  }
+  .req-bar p { margin: 0; color: var(--portal-navy); font-weight: 850; }
+  .req-bar span { color: var(--portal-muted); }
+
+  /* ── step 1 : picker ─────────────────────────────────────────── */
+  .req-search { position: relative; margin-bottom: 14px; }
+  .req-search svg {
+    position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+    width: 17px; height: 17px; stroke: #8b98a7; fill: none; stroke-width: 2;
+  }
+  .req-search input {
+    width: 100%; min-height: 50px; padding: 0 44px;
+    border: 1px solid #cfd8e2; border-radius: 10px;
+    background: #fff; color: var(--portal-ink);
+    font: inherit; font-size: .88rem;
+  }
+  .req-search input::placeholder { color: #97a4b2; }
+  .req-search input:focus {
+    border-color: var(--portal-red); outline: 0;
+    box-shadow: 0 0 0 3px rgba(215,25,32,.12);
+  }
+  .req-search__clear {
+    position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
+    display: grid; width: 26px; height: 26px; place-items: center;
+    border: 0; border-radius: 50%; background: #eef2f6; color: var(--portal-muted);
+    font: inherit; font-size: .95rem; line-height: 1; cursor: pointer;
+  }
+  .req-search__clear:hover { background: #e2e8ef; color: var(--portal-navy); }
+  .req-search__clear[hidden] { display: none; }
+
+  .req-chips { margin-bottom: 0; }
+  .req-chips button {
+    padding: 7px 13px; border: 1px solid var(--portal-line); border-radius: 999px;
+    background: #fff; color: var(--portal-muted);
+    font: inherit; font-size: .7rem; font-weight: 800; cursor: pointer;
+    transition: border-color .13s ease, background .13s ease, color .13s ease;
+  }
+  .req-chips button:hover { border-color: var(--portal-red); color: var(--portal-red-dark); }
+  .req-chips button.is-active { border-color: var(--portal-red); background: var(--portal-red); color: #fff; }
+
+  .req-bar__link {
+    border: 0; background: transparent; padding: 0;
+    color: var(--portal-red-dark); font: inherit; font-size: .7rem; font-weight: 850;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .req-bar__link:hover { color: var(--portal-red); }
+  .req-bar__link[hidden] { display: none; }
+
+  .pick-list {
+    overflow: hidden; border: 1px solid var(--portal-line); border-radius: 12px;
+    background: #fff; box-shadow: 0 4px 14px rgba(20,38,60,.045);
+  }
+  .pick-row {
+    display: flex; align-items: center; gap: 18px;
+    padding: 13px 18px; border-bottom: 1px solid #edf0f3;
+    transition: background .12s ease;
+  }
+  .pick-row:last-child { border-bottom: 0; }
+  .pick-row:hover { background: #fbfcfd; }
+  .pick-row.is-added { background: #fffafa; }
+  .pick-row__main { flex: 1; min-width: 0; }
+  .pick-row__name { color: var(--portal-navy); font-size: .88rem; font-weight: 800; }
+  .pick-row__desc { margin-top: 1px; color: var(--portal-muted); font-size: .72rem; }
+  .pick-row__side { display: flex; flex: 0 0 auto; align-items: center; gap: 16px; }
+  .pick-row__stock {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: var(--portal-muted); font-size: .68rem; font-weight: 700; white-space: nowrap;
+  }
+  .pick-row__stock i { width: 6px; height: 6px; border-radius: 50%; background: #16a34a; flex: 0 0 auto; }
+  .pick-row__stock.is-low { color: #a35b06; }
+  .pick-row__stock.is-low i { background: #d97706; }
+  .pick-row__add {
+    min-height: 34px; padding: 6px 16px; gap: 6px; font-size: .68rem;
+    border-color: #d6b7ba; background: #fff; color: var(--portal-navy);
+  }
+  .pick-row__add:hover { border-color: var(--portal-red); background: var(--portal-red-soft); color: var(--portal-red-dark); }
+  .pick-row__add svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.8; }
+
+  /* quantity stepper */
+  .req-qty {
+    display: inline-flex; flex: 0 0 auto; align-items: center;
+    height: 36px; padding: 0 3px;
+    border: 1px solid #cfd8e2; border-radius: 8px; background: #fff;
+  }
+  .req-qty button {
+    display: grid; width: 27px; height: 28px; place-items: center;
+    border: 0; border-radius: 6px; background: transparent;
+    color: var(--portal-navy); font: inherit; font-size: .95rem; font-weight: 900;
+    line-height: 1; cursor: pointer;
+  }
+  .req-qty button:hover:not(:disabled) { background: var(--portal-soft); }
+  .req-qty button:disabled { opacity: .28; cursor: default; }
+  .req-qty span {
+    min-width: 30px; text-align: center;
+    color: var(--portal-navy); font-size: .8rem; font-weight: 850;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .req-empty {
+    padding: 46px 24px; border: 1px dashed #cbd5df; border-radius: 12px;
+    background: var(--portal-soft); text-align: center;
+  }
+  .req-empty__mark {
+    display: grid; width: 44px; height: 44px; margin: 0 auto 12px;
+    place-items: center; border-radius: 50%;
+    background: #e7eef5; color: var(--portal-navy); font-size: 1.3rem; font-weight: 900;
+  }
+  .req-empty h2 { margin: 0; color: var(--portal-navy); font-size: 1.05rem; }
+  .req-empty p { margin: 6px 0 0; color: var(--portal-muted); font-size: .76rem; }
+
+  /* ── step 2 : request lines ──────────────────────────────────── */
+  .req-block {
+    margin-top: 46px; overflow: hidden;
+    border: 1px solid var(--portal-line); border-radius: 14px;
+    background: #fff; box-shadow: 0 4px 14px rgba(20,38,60,.045);
+  }
+  .req-block__head {
+    display: flex; align-items: center; gap: 13px;
+    padding: 17px 22px; border-bottom: 1px solid var(--portal-line);
+    background: linear-gradient(180deg, #fbfcfd, #fff);
+  }
+  .req-step {
+    display: grid; flex: 0 0 auto; width: 27px; height: 27px; place-items: center;
+    border-radius: 50%; background: var(--portal-red); color: #fff;
+    font-size: .72rem; font-weight: 900;
+  }
+  .req-block__head h2 {
+    margin: 0; color: var(--portal-navy);
+    font-size: 1.02rem; letter-spacing: -.01em;
+  }
+  .req-block__head p { margin: 1px 0 0; color: var(--portal-muted); font-size: .7rem; }
+  .req-block__head .req-block__aside {
+    margin-left: auto; color: var(--portal-muted); font-size: .68rem; font-weight: 800;
+    text-align: right; white-space: nowrap;
+  }
+
+  .req-lines { padding: 4px 22px; }
+  .req-line {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 0; border-bottom: 1px solid #edf0f3;
+  }
+  .req-line:last-child { border-bottom: 0; }
+  .req-line__body { flex: 1; min-width: 0; }
+  .req-line__name { color: var(--portal-navy); font-size: .88rem; font-weight: 800; }
+  .req-line__meta { margin-top: 1px; color: var(--portal-muted); font-size: .68rem; }
+  .req-rm {
+    display: grid; flex: 0 0 auto; width: 30px; height: 30px; place-items: center;
+    border: 1px solid transparent; border-radius: 7px; background: transparent;
+    color: var(--portal-muted); cursor: pointer;
+  }
+  .req-rm:hover { border-color: #f0c8ca; background: var(--portal-red-soft); color: var(--portal-red-dark); }
+  .req-rm svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; }
+  .req-lines__empty { padding: 26px 0 30px; color: var(--portal-muted); font-size: .78rem; text-align: center; }
+
+  .req-note { padding: 16px 22px 20px; border-top: 1px solid #edf0f3; }
+  .req-note label {
+    display: block; margin-bottom: 6px;
+    color: var(--portal-navy); font-size: .65rem; font-weight: 850;
+    letter-spacing: .04em; text-transform: uppercase;
+  }
+  .req-note label span {
+    margin-left: 6px; padding: 2px 7px; border-radius: 999px;
+    background: #eef2f6; color: var(--portal-muted);
+    font-size: .55rem; letter-spacing: .04em;
+  }
+  .req-note textarea {
+    width: 100%; min-height: 62px; padding: 10px 12px;
+    border: 1px solid #cfd8e2; border-radius: 8px;
+    background: #fff; color: var(--portal-ink);
+    font: inherit; font-size: .78rem; line-height: 1.55; resize: vertical;
+  }
+  .req-note textarea::placeholder { color: #97a4b2; }
+  .req-note textarea:focus {
+    border-color: var(--portal-red); outline: 0;
+    box-shadow: 0 0 0 3px rgba(215,25,32,.12);
+  }
+
+  /* ── step 3 : identity + signature ───────────────────────────── */
+  .req-identity {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px 22px; padding: 20px 22px;
+  }
+  .req-id { display: grid; gap: 2px; min-width: 0; }
+  .req-id__k {
+    color: var(--portal-muted); font-size: .6rem; font-weight: 850;
+    letter-spacing: .07em; text-transform: uppercase;
+  }
+  .req-id__v {
+    overflow: hidden; color: var(--portal-navy);
+    font-size: .82rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .req-sign { padding: 4px 22px 22px; }
+  .req-sign__head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; padding: 16px 0 10px; border-top: 1px solid #edf0f3;
+  }
+  .req-sign__head h3 { margin: 0; color: var(--portal-navy); font-size: .86rem; }
+  .req-sign__head span { color: var(--portal-red-dark); font-size: .6rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+
+  .req-pad {
+    position: relative; overflow: hidden;
+    border: 1px dashed #c3cfdb; border-radius: 11px; background: #fbfcfd;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .req-pad.is-signed { border-style: solid; border-color: #bfe3c8; background: #f6fdf8; }
+  .req-pad canvas { display: block; width: 100%; height: 150px; touch-action: none; cursor: crosshair; }
+  .req-pad__ph {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+    pointer-events: none; color: var(--portal-muted);
+  }
+  .req-pad__ph b { color: var(--portal-navy); font-size: .82rem; font-weight: 850; }
+  .req-pad__ph span { font-size: .68rem; }
+  .req-pad.is-signed .req-pad__ph { display: none; }
+  .req-pad__base {
+    position: absolute; right: 34px; bottom: 38px; left: 34px;
+    height: 1px; background: #d5dee7; pointer-events: none;
+  }
+
+  .req-sign__foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; margin-top: 10px;
+  }
+  .req-sign__msg { color: var(--portal-muted); font-size: .7rem; }
+  .req-sign__msg.is-ok { color: #157a3a; font-weight: 800; }
+  .req-sign__clear {
+    padding: 5px 12px; border: 1px solid #cfd8e2; border-radius: 7px;
+    background: #fff; color: var(--portal-navy);
+    font: inherit; font-size: .68rem; font-weight: 850; cursor: pointer;
+  }
+  .req-sign__clear:hover:not(:disabled) { border-color: #f0c8ca; background: var(--portal-red-soft); color: var(--portal-red-dark); }
+  .req-sign__clear:disabled { opacity: .35; cursor: default; }
+
+  /* submit bar */
+  .req-send {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 20px; flex-wrap: wrap;
+    padding: 17px 22px; border-top: 1px solid var(--portal-line);
+    background: var(--portal-soft);
+  }
+  .req-send__sum { color: var(--portal-muted); font-size: .78rem; }
+  .req-send__sum b { color: var(--portal-navy); font-weight: 850; }
+  .req-send__sum em { color: #a35b06; font-style: normal; font-weight: 800; }
+  .req-submit { min-height: 46px; padding: 10px 26px; gap: 9px; font-size: .8rem; }
+  .req-submit:disabled {
+    border-color: #d7dee6; background: #e6ebf0; color: #8a97a6; cursor: default;
+  }
+  .req-submit svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2.4; }
+
+  /* ── success ─────────────────────────────────────────────────── */
+  .req-done {
+    padding: 54px 26px; text-align: center;
+    border: 1px solid var(--portal-line); border-top: 4px solid var(--portal-red);
+    border-radius: 14px; background: #fff; box-shadow: var(--portal-shadow);
+  }
+  .req-done__ring {
+    display: grid; width: 58px; height: 58px; margin: 0 auto 18px;
+    place-items: center; border-radius: 50%;
+    border: 1px solid #bfe3c8; background: #e8f7eb;
+  }
+  .req-done__ring svg { width: 26px; height: 26px; stroke: #157a3a; fill: none; stroke-width: 2.6; }
+  .req-done h2 { margin: 0 0 7px; color: var(--portal-navy); font-size: 1.35rem; letter-spacing: -.02em; }
+  .req-done p { margin: 0 0 3px; color: var(--portal-muted); font-size: .82rem; }
+  .req-done__ref {
+    display: inline-block; margin: 20px 0 24px; padding: 9px 18px;
+    border: 1px solid var(--portal-line); border-radius: 9px; background: var(--portal-soft);
+    color: var(--portal-red-dark); font-family: Consolas, monospace;
+    font-size: .9rem; font-weight: 800; letter-spacing: .04em;
+  }
+
+  .req-toast {
+    position: fixed; bottom: 26px; left: 50%; z-index: 90;
+    padding: 11px 18px; border: 1px solid var(--portal-line); border-radius: 9px;
+    background: #fff; color: var(--portal-navy);
+    font-size: .78rem; font-weight: 800; box-shadow: var(--portal-shadow);
+    opacity: 0; pointer-events: none; transform: translate(-50%, 14px);
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .req-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 900px) {
+    .req-identity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .req-head { align-items: flex-start; flex-direction: column; gap: 12px; }
+    .req-head__aside { justify-items: start; text-align: left; }
+    .req-identity { grid-template-columns: minmax(0, 1fr); }
+    .req-block__head { flex-wrap: wrap; }
+    .req-block__head .req-block__aside { margin-left: 0; width: 100%; text-align: left; }
+    .req-send { align-items: stretch; flex-direction: column; }
+    .req-submit { justify-content: center; }
+    .pick-row { flex-wrap: wrap; gap: 10px; }
+    .pick-row__side { width: 100%; justify-content: space-between; }
+  }
+</style>
+</head>
+<body class="employee-portal">
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<div class="portal-utility">
+  <div class="portal-container portal-utility__inner">
+    <span>Yakult Philippines Incorporated</span>
+    <span>Employee information and services</span>
+  </div>
+</div>
+
+<header class="portal-header">
+  <div class="portal-container portal-header__inner">
+    <a class="portal-brand" href="#" aria-label="Yakult Employee Portal home">
+      <span class="portal-brand__mark" aria-hidden="true">Y</span>
+      <span><strong>Yakult</strong><small>Employee Portal</small></span>
+    </a>
+    <button class="portal-menu-button" id="portalMenuButton" type="button" aria-label="Open navigation" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="portal-navigation" id="portalNavigation" aria-label="Main navigation">
+      <a href="#">Company</a>
+      <a href="#">FAQ</a>
+      <a href="#">Company Policy</a>
+      <a href="#">Employee Resources</a>
+      <details class="portal-navigation__group">
+        <summary>Learning</summary>
+        <div class="portal-navigation__menu">
+          <a href="#"><strong>My Learning</strong><span>Track your progress and completion.</span></a>
+          <a href="#"><strong>All IT learning</strong><span>Browse courses, lessons, and learning guides.</span></a>
+        </div>
+      </details>
+      <a href="#" aria-current="page">Services &amp; Portals</a>
+      <a href="#">IT Help</a>
+      <details class="portal-account-menu">
+        <summary title="Signed in user"><span>Signed in</span><strong>Russel Mercado</strong></summary>
+        <div class="portal-account-menu__panel">
+          <a href="#">My Learning</a>
+          <a href="#">My requests</a>
+          <a href="#">Logout</a>
+        </div>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main id="main-content" class="portal-main">
+
+  <header class="employee-resources-hero">
+    <div class="portal-container employee-resources-hero__inner">
+      <div>
+        <span class="portal-eyebrow">IT equipment request</span>
+        <h1>Ask IT for equipment</h1>
+        <p>Pick what you need, sign your name, and send it. You do not need model numbers or technical details. IT will prepare the items and tell you when they are ready for pickup.</p>
+      </div>
+      <div class="employee-resources-hero__summary" aria-label="Request summary">
+        <strong id="heroCount">0</strong>
+        <span id="heroLabel">items in your request</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="portal-container req-page">
+
+    <div class="req-proto" role="status">
+      <span class="req-proto__tag">PREVIEW</span>
+      <p>
+        <strong>Frontend preview only</strong>
+        Nothing is sent to IT yet. Item names and stock counts are a real snapshot from the inventory system.
+      </p>
+    </div>
+
+    <div id="formArea">
+
+      <!-- ══ STEP 1 ═══════════════════════════════════════════════ -->
+      <section aria-labelledby="pickHeading">
+        <div class="req-head">
+          <div>
+            <span class="portal-eyebrow">Step 1</span>
+            <h2 id="pickHeading">What do you need?</h2>
+            <p>Search for it, or pick from the list below. You do not need model numbers &mdash; IT will choose the right one.</p>
+          </div>
+          <div class="req-head__aside">
+            <strong id="catalogCount">0</strong>
+            <span>kinds of item</span>
+          </div>
+        </div>
+
+        <div class="req-search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="reqSearch" type="search" placeholder="Search, for example: screen, mouse, toner" autocomplete="off" aria-label="Search items">
+          <button class="req-search__clear" id="reqSearchClear" type="button" aria-label="Clear search" hidden>&times;</button>
+        </div>
+
+        <div class="filter-chips req-chips" id="reqChips" role="group" aria-label="Filter by type"></div>
+
+        <div class="req-bar">
+          <p id="resultCount"></p>
+          <button class="req-bar__link" id="toggleAll" type="button"></button>
+        </div>
+
+        <div class="pick-list" id="pickList"></div>
+
+        <div class="req-empty" id="noResults" hidden>
+          <span class="req-empty__mark" aria-hidden="true">&#9906;</span>
+          <h2>Nothing matches that search</h2>
+          <p>Try a simpler word, like &ldquo;screen&rdquo; or &ldquo;cable&rdquo;.</p>
+        </div>
+      </section>
+
+      <!-- ══ STEP 2 ═══════════════════════════════════════════════ -->
+      <section class="req-block" aria-labelledby="linesHeading">
+        <div class="req-block__head">
+          <span class="req-step">2</span>
+          <div>
+            <h2 id="linesHeading">Your request</h2>
+            <p>Change the quantity or remove anything you do not need.</p>
+          </div>
+          <span class="req-block__aside" id="linesAside">Nothing added yet</span>
+        </div>
+        <div class="req-lines" id="lineList"></div>
+
+        <div class="req-note">
+          <label for="reqNotes">Anything else IT should know? <span>Optional</span></label>
+          <textarea id="reqNotes" rows="2" placeholder="For example: this is for a new employee starting on Monday."></textarea>
+        </div>
+      </section>
+
+      <!-- ══ STEP 3 + 4 ═══════════════════════════════════════════ -->
+      <section class="req-block" aria-labelledby="sendHeading">
+        <div class="req-block__head">
+          <span class="req-step">3</span>
+          <div>
+            <h2 id="sendHeading">Confirm and sign</h2>
+            <p>These details come from your Yakult account.</p>
+          </div>
+          <span class="req-block__aside">Step 3 of 3</span>
+        </div>
+
+        <div class="req-identity">
+          <div class="req-id"><span class="req-id__k">Name</span><span class="req-id__v">Russel Mercado</span></div>
+          <div class="req-id"><span class="req-id__k">Email</span><span class="req-id__v">russel.mercado@yakult.phil</span></div>
+          <div class="req-id"><span class="req-id__k">Department</span><span class="req-id__v">IT Department</span></div>
+          <div class="req-id"><span class="req-id__k">Branch</span><span class="req-id__v">Head Office</span></div>
+        </div>
+
+        <div class="req-sign">
+          <div class="req-sign__head">
+            <h3>Your signature</h3>
+            <span>Required</span>
+          </div>
+          <div class="req-pad" id="sigPad">
+            <canvas id="sigCanvas"></canvas>
+            <div class="req-pad__base"></div>
+            <div class="req-pad__ph"><b>Sign here</b><span>Use your mouse or your finger</span></div>
+          </div>
+          <div class="req-sign__foot">
+            <span class="req-sign__msg" id="sigMsg">Your signature confirms you asked for these items.</span>
+            <button class="req-sign__clear" id="sigClear" type="button" disabled>Clear</button>
+          </div>
+        </div>
+
+        <div class="req-send">
+          <div class="req-send__sum" id="sendSum">Nothing selected yet</div>
+          <button class="portal-button req-submit" id="submitBtn" type="button" disabled>
+            <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            Submit request
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer class="portal-footer">
+  <div class="portal-container portal-footer__grid">
+    <section>
+      <a class="portal-brand portal-brand--footer" href="#">
+        <span class="portal-brand__mark" aria-hidden="true">Y</span>
+        <span><strong>Yakult</strong><small>Employee Portal</small></span>
+      </a>
+      <p>A central source for employee information, workplace resources, learning, and Yakult business systems.</p>
+    </section>
+    <section>
+      <h2>Employee information</h2>
+      <a href="#">Company</a><a href="#">FAQ</a><a href="#">Company Policy</a><a href="#">Employee resources</a>
+    </section>
+    <section>
+      <h2>Services and support</h2>
+      <a href="#">Services &amp; portals</a><a href="#">Learning &amp; awareness</a><a href="#">IT Help Center</a><a href="#">Request an account</a>
+    </section>
+  </div>
+  <div class="portal-footer__bottom">
+    <div class="portal-container"><span>&copy; 2026 Yakult Philippines Incorporated</span><span>For authorized employee use</span></div>
+  </div>
+</footer>
+
+<div class="req-toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   Stock snapshot: { cat, catN, name, uom, units, rows }
+   Only the categories listed in META are shown to employees.
+   ══════════════════════════════════════════════════════════════════ */
+const STOCK = [{"cat":1096,"catN":"Access Point(AP)","name":"CISCO MR36-HW Meraki MR36 WI-FI 6 Indoor AP","uom":"Unit","units":18,"rows":18},{"cat":1096,"catN":"Access Point(AP)","name":"MERAKI MR76-HW MR76 WI-FI 6 OUTDOOR AP","uom":"Unit","units":4,"rows":4},{"cat":1096,"catN":"Access Point(AP)","name":"CISCO MR78-HW Meraki MR78 WI-FI 6 Outdoor AP","uom":"Unit","units":2,"rows":2},{"cat":1101,"catN":"Adaptor","name":"Generic IEC C14 Universal AC Adaptor","uom":"Unit","units":20,"rows":1},{"cat":1101,"catN":"Adaptor","name":"CISCO C9K-80W-ADPT Power Adaptor Spare For Compact Switch, 80W CISCO C9K ADPT BRKT 12T","uom":"Unit","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-Filestg-ENT File Storage Entitlement ID: SUB1220051","uom":"Annually","units":5860,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-ER Emergency Responder Smart License (1) ID: SUB1220051","uom":"Annually","units":1151,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-SRST-E SRST Endpoints (1) ID: SUB1220051","uom":"Annually","units":858,"rows":1},{"cat":1034,"catN":"Application","name":"ForcePoint FDLPSOP ForcePoint DLP Suite (IP Protection)","uom":"Annually","units":650,"rows":1},{"cat":1034,"catN":"Application","name":"Crowdstrike","uom":"Annually","units":650,"rows":1},{"cat":1034,"catN":"Application","name":"IntelBP Soln Crowstrike","uom":"Annually","units":650,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SVS-Flex-Supt-BAS Basic Support for Flex Plan ID: SUB1220051","uom":"Annually","units":565,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-Pro Unified Communications Manager Smart License-Pro (1) ID: SUB1220051","uom":"Annually","units":293,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-Propack-ENT Pro Pack for Cisco Control Hub Entitlement ID: SUB1220051","uom":"Annually","units":293,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-UCXN Unity Connection Smart License (1) ID: SUB1220051","uom":"Annually","units":293,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-NUPL-P NU On-Premises Calling Professional ID: SUB1220051","uom":"Annually","units":293,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-MSG-NU-ENT Messaging Named User Entitlement (1) SUB1220051","uom":"Annually","units":293,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-NUPL-A NU On Premises Calling Access SUB1220051","uom":"Annually","units":272,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-ACC Access Smart License (1) ID: SUB1220051","uom":"Annually","units":272,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Secure Email Advantage","uom":"Annually","units":250,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco UMB-Insights-K9","uom":"Annually","units":250,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Umbrella-SUB","uom":"Annually","units":250,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco UMB-SUPT-B","uom":"Annually","units":250,"rows":1},{"cat":1034,"catN":"Application","name":"Vmware Workspace One Renewal with SID#M4142237093","uom":"Annually","units":200,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CP-7821-K9 UC Phone 7821 100316593","uom":"Annually","units":177,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco LIC-Z3C-ENT-3Yr Meraki Z3C","uom":"Annually","units":59,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SP-ICADWR-END-50-C Informacast Advanced Notification with Resiliency ID: SUB1220052","uom":"Annually","units":50,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco AMP4E-CL-UC","uom":"Annually","units":50,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-Filestg-ENT-File Storage Entitlement Subscription#Sub569776","uom":"Annually","units":40,"rows":1},{"cat":1034,"catN":"Application","name":"\"Cisco LIC-ENT-3Yr Meraki MR Enterprise License, 3yr Null\"","uom":"Annually","units":31,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CP-8845-K9 Cisco IP Phone 8845 100316593","uom":"Annually","units":30,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CP-8865-K9 Cisco IP Phone 8865 100316593","uom":"Annually","units":20,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-SRST-Endpoint (1) SUB1014849","uom":"Annually","units":20,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-ACC Access Smart License (1) SUB1014849","uom":"Annually","units":20,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-ER Emergency Responder Smart License (1) SUB1014849","uom":"Annually","units":20,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-Nupla NU On Premises Calling Access SUB1014849","uom":"Annually","units":20,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex -P-Acc Access Smart License (1) Sub1014849","uom":"Annually","units":20,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SVS-Flex-Supt-Bas Basic Support for Flex Plan SUB1014849","uom":"Annually","units":20,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex Collaboration Flex Plan Subscription#569776","uom":"Annually","units":16,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-WX-5TG Included Webex Storage for the Subscription#Sub569776","uom":"Annually","units":10,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CP-7811-K9 Cisco UC Phone 7811 100316593","uom":"Annually","units":10,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SVS-Flex-Supt-Bas Basic Support for Flex Plan SUB1653058","uom":"Annually","units":10,"rows":1},{"cat":1034,"catN":"Application","name":"1-Year Perpetual License Renewal for VMWare Horizon 8 with Contract#4117532908","uom":"Annually","units":5,"rows":1},{"cat":1034,"catN":"Application","name":"\"Cisco CP-8800A-KEM 8800 Series Audio KEM, 28 Button 100316593\"","uom":"Annually","units":3,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Hyperflex","uom":"Annually","units":3,"rows":3},{"cat":1034,"catN":"Application","name":"Cisco CP-8851-K9 Cisco IP Phone 8851 100316593","uom":"Annually","units":3,"rows":1},{"cat":1034,"catN":"Application","name":"Hyperflex Data Platform M5 Datacenter Premier","uom":"Annually","units":3,"rows":1},{"cat":1034,"catN":"Application","name":"UCS Central Per Server -1 Server License","uom":"Annually","units":3,"rows":1},{"cat":1034,"catN":"Application","name":"Infrastructure Services SAAS/CVA - Advantage","uom":"Monthly","units":3,"rows":1},{"cat":1034,"catN":"Application","name":"MSOC","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"Cisco Webex","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"FORTINET FC-10-0401E-950-12","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"ForcePoint Remote MA Services","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"FORTINET","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"Cisco CP-7841-K9 Cisco UC Phone 7841 100316593","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CP-HS-W-531-RJ Headset 531 Wired Single+QD RJ Headset Cable 100316593","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-Toll-Dialin Meetings Toll Dial-IN Audio (1) Subscription#Sub569776","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-Call Prem to Webex Calling/UCM Cloud SUB1653059","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"\"Cisco BE6M-M5-K9 Business Edition 6000M (M5) Appliance, Export RestR SN 100316593\"","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Basic Support for DCM","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"Cisco A-Flex DevReg-ENT Cloud Device Registration Entitlement Subscription#Sub124471","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex Edgaud-User A Flex Webex Edge Audio Subscription#Sub569776","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex -M5G-ENT Messaging Entitlement Subscription#569776","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-C-Dev-Ent Cloud Device Registration Entitlement SUB1653058","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-C-Device Webex Device Cloud Subscription Sub1244741","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-NBR-STG-Webex Cloud Recording Storage Entitlement","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-NUCM-MC NU Cloud Meetings (1) Subscription#Sub569776","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-C-Dev-Reg-Cloud Device Registration SUB1653059","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-CUAC-S Unified Attendant Console Standard SUB1220051","uom":"Annually","units":2,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco 5V5-Flex-Supt-Bas Basic Support for Flex Plan Sub1653059","uom":"Annually","units":2,"rows":2},{"cat":1034,"catN":"Application","name":"Cisco 5V5-FLXD-SUPT-BAS Basic Support for Flex Device Subscription#Sub124471","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco 5V5-FLXD-SUPT-BAS Basic Support for Flex Device Subscription#Sub1244741","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-5PK-VOIP Included VOIP (1) Subscription#Sub5699776","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex -3 Collaboration Flex Plan 3.0 ID: SUB1014849","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex Collaboration Flex Plan 3.0 SUB1653058","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco 5v5-5PK-SUPT-BAS Basic Support for Cisco Spark Subscription#Sub569776","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex -SW-12.5-K9 On-Premises & Partner Hosted Calling SW Bundle V12.5 (1) SUB1014849","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-3 Collaboration Flex Plan 3.0 SUB1014849","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-3 Collaboration Flex Plan 3.0 SUB1653058","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-3 Collaboration Flex Plan 3.0 SUB1653059","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-3- Collaboration Flex Plan 3.0 SUB1653059","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-3 Collaboration Flex Plan 3.0 SUB1653060","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-Call Prem to Webex Calling/UCM Cloud SUB1653058","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-Device Webex Device Subscription#Sub1244741","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-MC-ENT Subscription#Sub569776","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-C-Dev-Reg Cloud Device Registration SUB1653058","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-C-Dev-Reg Cloud Device Registration Sub1653060","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-C-Dev-ENT Cloud Device Registration Entitlement SUB1653059","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-C-Dev-Ent Cloud Device Registration Entitlement SUB1653060","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex Device Webex Device Subscription#Sub1244741","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Basic Support for Email Security Null","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"BREP","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"\"Cisco CON-SNTP-C240M5SX SNTC 24X7X4 UCS C240 M5 SFF + 2 Rear Drives w/o CPU, MEM, H WMP25400129 2044444799\"","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"\"Cisco ISR4321-V/K9 Cisco ISR 4321 Bundle, W/UC License 100316593\"","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"\"Cisco SP-Informacast Solutions Plus: Informacast Subsc (Mobile,Fusion,EPA,Advanced SUB1220052\"","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-P-Call Prem to Webex Calling/UCM Cloud Sub1653060","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco A-Flex-SW-15-K9 On Premises SW Bundle V15","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco AMP4E-SEC-SUB","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Basic Support","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CON-ISV-1 MSWSS195 UC ISV L1+L2 24X7 Windows Server 2019 Standard (16 Cores/2 VMS) Null 204444799","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CON-SNTP HXFI6454 SNTC 24X7 UCS Fabric Interconnect 6454 FDO25441NZW 204444799","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CS-BAR-T-K9 Cisco Webex Room Bar w/ Table Stand Nabigator 100316593","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CON-SNTP-HX 240M5L SNTC 24X7 Cisco Hyperflex HX240C M5 LFFWZP2541007Y 204444799","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CON-SNTP-HX240M5L SNTC 24X7 Cisco Hyperflex HX240C M5 LFF WZP254 1008A 204444799","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CON-SNTP-HX240M5L SNTC 24X7 Cisco Hyperflex HX240C M5 LFF WZP2541007Y 204444799","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco CON-SNTP-HXFI5454 SNTC 24X7 UCS Fabric Interconnect 6454 FDO245441NQQ 20444799","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco LIC-MX250-SEC-3yr Meraki Mx250","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SRC Smartnet Renewal for Contract#100316593","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SRFS Smartnet Renewal for Subscription ID: SUB1220051","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SRS Smartnet Renewal for Subscription ID: SUB1220052","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SVS-AMPE-SUP-B","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Secure Email Malware Analytics Unlimited License Null","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Secure Email XAAS","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Fortinet FC 10 F12HF 140-02-12 IF Reputation Service","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Fortinet FC-10-F12HF-140-02-12 Reputation Service","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Fortinet FC-10-F12HF-191-02-12","uom":"Monthly","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Fortinet FC-10-F12HF-191-02-12 Domain Reputation Service FI-2HFTE22000021","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Fortinet FC-10-F12HF-247-02-12 24X7 FortiCare Contract FI-2HFTE22000021","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"FORTINET FC-10-WB4HE-580-02-12 Advance Bundle","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"FC-10-F12HF-247-02-12 24X7 FortiCare Contact","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"File Automation DMZ Auto WFTP-A WFTP","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Webex Renewal with Subscription#SUB1244741","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco Webex Renewal with Subscription#SUB569776","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SVS-Flex-Supt-Bas Basic Support for Flex Plan SUB1653060","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Crowdstrike - Express Support Null","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Cisco SEC-AUTO-PUI-LIC Cisco Security","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"CV-DP-VM10-41 Commvault Cloud Autonomous Recovery Software for Virtual Machines per VM (10 Pack) 36 Months","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Hyperflex Data Platform M5 Software","uom":"Unit","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Hyperflex M5 Data Platform","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Renewal of ForcePoint Classify","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Renewal of Forcepoint DLP","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Progress WUP-PREM_100 Dev Whatsup Gold Premium Edition 100 Dev Whatsup Gold Premium Edition 100 Devices","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Intersight SAAS","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"JSI-IMPLEM-INT Professional Services Includes Implementation & Knowledge Transfer","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"UCS Fabric Interconnect","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"UCS Fabric Interconnect 6454","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Trustwave Trust_Mail_Lic Mailmarshal Service Agreement (1 Year) 100 User License Marshal Core Protection Antispam Anti-Malware Sophos","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Trustwave Trust_Web_Lic-Webmarshal Service Agreement (1 Year) 100 User License Marshal Core Protection Anti Malware Sophos for Marshal Web Filter Database Standard Support","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Sophos ES450036ZZRCAA Sophos XGS 4500 Email Protection","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Sophos SS450036ZZRCAA Sophos XGS 4500 Webserver Protection","uom":"Annually","units":1,"rows":1},{"cat":1034,"catN":"Application","name":"Sophos XS4500036ZZRCAA Sophos XGS 4500 Xstram Protection","uom":"Annually","units":1,"rows":1},{"cat":1069,"catN":"Battery","name":"Granding B-UP Batt-Back Up Battery 12V7AH","uom":"Unit","units":6,"rows":1},{"cat":1055,"catN":"Biometrics","name":"Virdi Ubio-X FacePremium","uom":"Unit","units":7,"rows":2},{"cat":1055,"catN":"Biometrics","name":"Virdi Xscan-FQ-Fingerprint & QR sensor Authentication","uom":"Unit","units":6,"rows":1},{"cat":1055,"catN":"Biometrics","name":"Virdi Face ID, Card Reader & Mobile Key (UBIO-X Face)","uom":"Unit","units":6,"rows":6},{"cat":1055,"catN":"Biometrics","name":"Virdi Finger Print Authentication Sensor (XSCAN-FQ)","uom":"Unit","units":6,"rows":6},{"cat":1055,"catN":"Biometrics","name":"Verimark Guard Kensington K6505WW 2.1 USB-A Fingerprint Security Key","uom":"Unit","units":4,"rows":1},{"cat":1055,"catN":"Biometrics","name":"Dahua Biometrics DHI-AS162135-PW, Hikvision Face Biometrics","uom":"Unit","units":3,"rows":1},{"cat":1055,"catN":"Biometrics","name":"Xscan - FQ","uom":"Unit","units":2,"rows":2},{"cat":1055,"catN":"Biometrics","name":"Ubio-X Fce 8\" Premium Face Recognition Terminal","uom":"Unit","units":2,"rows":2},{"cat":1055,"catN":"Biometrics","name":"VIRDI UBIO-X-FQR Virdi Fingerprint & QR Sensor","uom":"Unit","units":1,"rows":1},{"cat":1055,"catN":"Biometrics","name":"Dahua Biometrics","uom":"Unit","units":1,"rows":1},{"cat":1086,"catN":"Boots","name":"RJ45 Rubber Boot Blue","uom":"Piece","units":2000,"rows":1},{"cat":1086,"catN":"Boots","name":"RJ45 RubberBoot Green","uom":"Piece","units":1500,"rows":1},{"cat":1086,"catN":"Boots","name":"RJ45 RubberBoot Yellow","uom":"Piece","units":1500,"rows":1},{"cat":1068,"catN":"Cable","name":"Panduit  Netkey NK688MBU NK Cat6 Punchdown jack Module-Blue","uom":"Unit","units":300,"rows":1},{"cat":1068,"catN":"Cable","name":"Panduit Cat6 Performance 28 AWG Stranded UTP Patch Cord 0.5M","uom":"Unit","units":300,"rows":1},{"cat":1068,"catN":"Cable","name":"Panduit Netkey NKFPL24 24 Port Snap-In Faceplate Modular Patch Panel","uom":"Unit","units":10,"rows":1},{"cat":1068,"catN":"Cable","name":"AMP 6-554720-3 RJ45 Connector CAT6","uom":"Unit","units":10,"rows":1},{"cat":1068,"catN":"Cable","name":"USB Cable (USBCAB)","uom":"Unit","units":8,"rows":6},{"cat":1068,"catN":"Cable","name":"USB CABLE (USCAB)","uom":"Unit","units":2,"rows":1},{"cat":1068,"catN":"Cable","name":"USB Cable","uom":"Unit","units":1,"rows":1},{"cat":1068,"catN":"Cable","name":"Extension","uom":"Unit","units":1,"rows":1},{"cat":1090,"catN":"Camera","name":"Dahua 4MP IP Bullet Camera","uom":"Unit","units":16,"rows":1},{"cat":1090,"catN":"Camera","name":"Dahua 4MP IP Dome Camera","uom":"Unit","units":16,"rows":1},{"cat":1090,"catN":"Camera","name":"logitech ITD CAM1 (spare unit)","uom":"Unit","units":1,"rows":1},{"cat":1038,"catN":"Cartridge","name":"LX310 Cartridge","uom":"Unit","units":214,"rows":1},{"cat":1038,"catN":"Cartridge","name":"Cartridge LQ2190","uom":"Unit","units":175,"rows":1},{"cat":1038,"catN":"Cartridge","name":"LQ2190","uom":"pcs","units":104,"rows":1},{"cat":1038,"catN":"Cartridge","name":"PRINT TRONIX P7000","uom":"pcs","units":14,"rows":1},{"cat":1038,"catN":"Cartridge","name":"LX-310 Printhead","uom":"Piece","units":10,"rows":1},{"cat":1085,"catN":"Case with Keyboard","name":"Samsung EF-DX620UBEGWW AB S10 FE+ Book Cover Keyboard Slim","uom":"Unit","units":13,"rows":13},{"cat":1079,"catN":"CCTV","name":"CCTV Bullet Camera","uom":"Unit","units":1,"rows":1},{"cat":1080,"catN":"CCTV Recorder","name":"Dahua 8MP NVR DHI-NVR4108MS-4KS3 (US) Recorder","uom":"Unit","units":1,"rows":1},{"cat":1042,"catN":"Cellphone","name":"XIAOMI REDMI 15 5G (8GB 256GB)","uom":"Unit","units":335,"rows":335},{"cat":1042,"catN":"Cellphone","name":"REDMI 15 5G Ripple green 8GB Ram 256GB ROM","uom":"Unit","units":32,"rows":32},{"cat":1042,"catN":"Cellphone","name":"Samsung Galaxy A17 5G","uom":"Unit","units":3,"rows":3},{"cat":1105,"catN":"Clicker/Pointer","name":"Logitech 910-001361 R400 Wireless Presenter","uom":"Unit","units":4,"rows":4},{"cat":1105,"catN":"Clicker/Pointer","name":"Logitech R500S laser Pointer","uom":"Unit","units":1,"rows":1},{"cat":1036,"catN":"CPU","name":"Lenovo ThinkCentre M70s Gen 5","uom":"Unit","units":206,"rows":206},{"cat":1036,"catN":"CPU","name":"Lenovo 12U8008PPC ThinkCentre M70s Gen5 Intel Core I5-14400","uom":"Unit","units":126,"rows":126},{"cat":1036,"catN":"CPU","name":"Lenovo ThinkCentre CPU","uom":"Unit","units":125,"rows":6},{"cat":1036,"catN":"CPU","name":"CPU","uom":"Unit","units":16,"rows":16},{"cat":1036,"catN":"CPU","name":"Lenovo ThinkCentre","uom":"Unit","units":11,"rows":11},{"cat":1036,"catN":"CPU","name":"Lenovo ThinkCentre M70s Gen5 Intek Corei5-14400 16GB Memory, 512GB SSD, Win11 Pro, CardReader Powercord (LEN12UB0013PC)","uom":"Unit","units":7,"rows":2},{"cat":1036,"catN":"CPU","name":"Lenovo Think Centre M70S Gen5 Intel Corei5-14400","uom":"Unit","units":5,"rows":1},{"cat":1036,"catN":"CPU","name":"Lenovo ThinkCentre M70s Gen 5 (CPU)","uom":"Unit","units":3,"rows":3},{"cat":1036,"catN":"CPU","name":"LENOVO ThinkCentre M70S GEN 5 INTEL CORE I5-14400/16GM Memory/512GB SSD/ WINDOWS 11 PRO","uom":"Unit","units":2,"rows":2},{"cat":1036,"catN":"CPU","name":"Lenovo Thinkcentre M70s Gen 5 - Monitor","uom":"Unit","units":1,"rows":1},{"cat":1036,"catN":"CPU","name":"Lenovo M710s","uom":"Unit","units":1,"rows":1},{"cat":1108,"catN":"DVD Writer","name":"Portable DVD Writer Model SE-208","uom":"Unit","units":1,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"Kingston DTXS/64GB Data Traveler Exodia S 64GB USB 3.2 Flashdrive  (KINGDTXS/64GB)","uom":"Unit","units":4,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"Kingston DTX/64GB USB 3.2 Data Traveler DEX 3.0 Exodia Flash Drive","uom":"Unit","units":3,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"Kingston DTX/64GB Flash Drive","uom":"Unit","units":2,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"Kingston DTX/64GB USB 3.2 Data Traveler DFX 3.0 Exodia Flash Drive (KINGDTX/64GB)","uom":"Piece","units":1,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"Kingston DTX/64GB 64GB Usb3.2 Gen 1 Data Traveler","uom":"Unit","units":1,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"Sandisk Ultra 32GB USB 3.0 Flashdrive","uom":"Unit","units":1,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"SanDisk SDCZ48-032G-U46 Ultra 32GB USB 3.0 Flash Drive (SDCZ48032GU46)","uom":"Unit","units":1,"rows":1},{"cat":1065,"catN":"Flashdrive","name":"TRASCEND TS32GJF730 32GB, PEN DRIVE, USB3.1, CLASSIC, WHIT","uom":"Unit","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate SGSTKY 1000400 1TB One Touch Black USB3.0 HardDisk","uom":"Unit","units":16,"rows":16},{"cat":1066,"catN":"Hard disk","name":"Synology HAT3310-8T 8TB 3.5\" Plus Series SATA HDD","uom":"Unit","units":10,"rows":10},{"cat":1066,"catN":"Hard disk","name":"Synology HAT3300-4T 4TB 3.5\" Plus Series SATA HDD","uom":"Unit","units":5,"rows":5},{"cat":1066,"catN":"Hard disk","name":"Seagate 4TB Hard Drive Skyhawk","uom":"Unit","units":4,"rows":1},{"cat":1066,"catN":"Hard disk","name":"HardDisk","uom":"Unit","units":2,"rows":2},{"cat":1066,"catN":"Hard disk","name":"Seagate 6TB SkyHawk ST6000VX009","uom":"Unit","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate 8TB Hard Drive Skyhawk","uom":"Unit","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate 1TB One Touch Black USB3.0 HardDisk","uom":"Monthly","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate 2TB One Touch PW Hard Disk Black USB3.0","uom":"Unit","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate SGSTKY 1000400 1TB One Touch with Password USB 3.0 Black","uom":"Piece","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate SGSTKY1000400 1TB One Touch Black USB3.0 Hard Disk (SGSTKY1000400)","uom":"Unit","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate STKY 1000401 1TB One Touch with Password USB 3.0 Silver","uom":"Unit","units":1,"rows":1},{"cat":1066,"catN":"Hard disk","name":"Seagate STKY1000400 2.5 1TB One Touch Slim Black","uom":"Unit","units":1,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"U-Bracket (EM270U)","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"Virdi EB-030 Contactless Exit Button","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"Virdi EBG003 Emergency Breakglass with Cover","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"Electromagnetric Lock (EM270A)","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"Contactless Exit Button (EB-030)","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"Granding EM20U U-Bracket","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"Granding EM270AS - Electromagnetic Lock","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"Granding EM270Z+L-ZL-Bracket","uom":"Unit","units":6,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"2L-Bracket (EM2702L)","uom":"Unit","units":5,"rows":1},{"cat":1089,"catN":"Hardware Components","name":"HPI Y0F68-60003 ASSY SPEEDMECH TRAN","uom":"Unit","units":3,"rows":3},{"cat":1089,"catN":"Hardware Components","name":"HPI CZ021 80001 Encoder Strip Plus","uom":"Unit","units":2,"rows":2},{"cat":1089,"catN":"Hardware Components","name":"HPI CZ021-80001 ENCODER PLUS","uom":"Unit","units":1,"rows":1},{"cat":1070,"catN":"HDMI","name":"HDMI","uom":"Unit","units":3,"rows":1},{"cat":1070,"catN":"HDMI","name":"Ugreen CM506 50633A Wireless HDMI Extender (50M) Grey","uom":"Unit","units":2,"rows":2},{"cat":1070,"catN":"HDMI","name":"Ugreen CM506 50633A Wireless HDMI Extender (50M)","uom":"Unit","units":1,"rows":1},{"cat":1070,"catN":"HDMI","name":"Ugreen CM506 50633A Wireless HDMI Extender (50M) Gray","uom":"Piece","units":1,"rows":1},{"cat":1070,"catN":"HDMI","name":"Vention AFFH0 HDMI Switcher 3 in 1","uom":"Unit","units":1,"rows":1},{"cat":1070,"catN":"HDMI","name":"Wireless HDMI extender","uom":"Unit","units":1,"rows":1},{"cat":1070,"catN":"HDMI","name":"HDMI CABLE","uom":"Unit","units":1,"rows":1},{"cat":1050,"catN":"Headset","name":"Logitech H570e Stereo Headset","uom":"Unit","units":5,"rows":4},{"cat":1050,"catN":"Headset","name":"Logitech H570e USB Headset","uom":"Piece","units":2,"rows":1},{"cat":1050,"catN":"Headset","name":"Logitech H5703 Stereo Headset","uom":"Piece","units":1,"rows":1},{"cat":1050,"catN":"Headset","name":"Logitech USB Headset Stereo H570e","uom":"Piece","units":1,"rows":1},{"cat":1050,"catN":"Headset","name":"Logitech USB Headset Stereo H70e","uom":"Piece","units":1,"rows":1},{"cat":1050,"catN":"Headset","name":"LOGITECH 981-000574 USB Headset Stereo H570e","uom":"Unit","units":1,"rows":1},{"cat":1050,"catN":"Headset","name":"JBL Endurance Pace (Black)","uom":"Unit","units":1,"rows":1},{"cat":1050,"catN":"Headset","name":"Headset 3","uom":"Unit","units":1,"rows":1},{"cat":1097,"catN":"Injector","name":"CISCO MA-INJ-4 POE INJECTOR","uom":"Unit","units":2,"rows":2},{"cat":1064,"catN":"Ink","name":"HP GT52 (MAGENTA)","uom":"pcs","units":54,"rows":1},{"cat":1064,"catN":"Ink","name":"HP GT52 (YELLOW)","uom":"pcs","units":51,"rows":1},{"cat":1064,"catN":"Ink","name":"HP GT52/53 (BLACK)","uom":"pcs","units":50,"rows":1},{"cat":1064,"catN":"Ink","name":"HP GT52 (CYAN)","uom":"pcs","units":44,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 664 (CYAN)","uom":"pcs","units":23,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 664 (MAGENTA)","uom":"pcs","units":15,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 664 (BLACK)","uom":"pcs","units":15,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 001 (CYAN)","uom":"pcs","units":14,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 001 (YELLOW)","uom":"pcs","units":14,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 001 (MAGENTA)","uom":"pcs","units":12,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 057 (BLACK)","uom":"pcs","units":11,"rows":1},{"cat":1064,"catN":"Ink","name":"Epson 003 (CYAN)","uom":"pcs","units":9,"rows":1},{"cat":1064,"catN":"Ink","name":"Epson 003 (MAGENTA)","uom":"pcs","units":9,"rows":1},{"cat":1064,"catN":"Ink","name":"Epson 003 (YELLOW)","uom":"pcs","units":9,"rows":1},{"cat":1064,"catN":"Ink","name":"Epson 003 (BLACK)","uom":"pcs","units":8,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 001 (BLACK)","uom":"pcs","units":6,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 057 (LIGHT CYAN)","uom":"pcs","units":3,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 057 (LIGHT MAGENTA)","uom":"pcs","units":3,"rows":1},{"cat":1064,"catN":"Ink","name":"EPSON 057 (MAGENTA)","uom":"pcs","units":3,"rows":1},{"cat":1088,"catN":"IP Phone","name":"CISCO CP-7800-HS-CORD","uom":"Unit","units":50,"rows":1},{"cat":1088,"catN":"IP Phone","name":"Cisco IP Phone","uom":"Unit","units":1,"rows":1},{"cat":1082,"catN":"Jack Module","name":"Panduit NetKey Cat 6","uom":"Piece","units":250,"rows":1},{"cat":1039,"catN":"Keyboard","name":"A4Tech KRS-83 USB Keyboard (ATKRS830SB)","uom":"Unit","units":39,"rows":1},{"cat":1039,"catN":"Keyboard","name":"A4TECH KRS-85 USB KEYBOARD","uom":"Unit","units":20,"rows":1},{"cat":1039,"catN":"Keyboard","name":"Lenovo Keyboard USB (LENKB)","uom":"Unit","units":8,"rows":4},{"cat":1039,"catN":"Keyboard","name":"Lenovo Keyboard","uom":"Piece","units":1,"rows":1},{"cat":1039,"catN":"Keyboard","name":"Keyboard","uom":"Piece","units":1,"rows":1},{"cat":1087,"catN":"Keyboard and Mouse","name":"Lenovo Keyboard & Mouse USB","uom":"Unit","units":15,"rows":5},{"cat":1087,"catN":"Keyboard and Mouse","name":"Lenovo Keyboard & Mouse","uom":"Unit","units":7,"rows":2},{"cat":1087,"catN":"Keyboard and Mouse","name":"LOGITECH 920-013559 Wiresles Keyboard and Mouse Combo Graphite","uom":"Unit","units":1,"rows":1},{"cat":1044,"catN":"Laptop","name":"Lenovo ThinkPad E14 Gen7 (Laptop)","uom":"Unit","units":6,"rows":6},{"cat":1044,"catN":"Laptop","name":"Lenovo Thinkpad E14","uom":"Unit","units":3,"rows":3},{"cat":1044,"catN":"Laptop","name":"Lenovo 21T9007GPH Thinkpad E14 GEN 7","uom":"Unit","units":3,"rows":3},{"cat":1044,"catN":"Laptop","name":"Laptop","uom":"Unit","units":2,"rows":2},{"cat":1044,"catN":"Laptop","name":"Lenovo ThinkPad P14s Gen5 (Laptop)","uom":"Unit","units":2,"rows":2},{"cat":1044,"catN":"Laptop","name":"Lenovo Thinkpad 21M7S00700 E14","uom":"Unit","units":1,"rows":1},{"cat":1044,"catN":"Laptop","name":"Lenovo Thinkpad 21M7S00700 E14 (Laptop)","uom":"Unit","units":1,"rows":1},{"cat":1044,"catN":"Laptop","name":"Lenovo Thnikpad ITD Laptop 3","uom":"Unit","units":1,"rows":1},{"cat":1044,"catN":"Laptop","name":"LENOVO SPARE UNIT | IT LAPTOP5","uom":"Unit","units":1,"rows":1},{"cat":1044,"catN":"Laptop","name":"Spare Unit | ITGLAPTOP7","uom":"Unit","units":1,"rows":1},{"cat":1107,"catN":"Laptop Bag","name":"Lenovo Carrying Bag","uom":"Unit","units":1,"rows":1},{"cat":1077,"catN":"Laptop Case","name":"Lenovo Bismart Carrying Case","uom":"Unit","units":8,"rows":3},{"cat":1077,"catN":"Laptop Case","name":"Lenovo 0B95518 Bismart Carrying Case","uom":"Unit","units":1,"rows":1},{"cat":1059,"catN":"License","name":"Forcepoint DLP Suite","uom":"Annually","units":650,"rows":1},{"cat":1059,"catN":"License","name":"MS CFQ7TTCOLDPB 365 Business Standard","uom":"Annually","units":50,"rows":1},{"cat":1059,"catN":"License","name":"MS EP2-06604 Office Home & Business 2024 All Lng APAC EM Retail Online ESD","uom":"One Time","units":12,"rows":9},{"cat":1059,"catN":"License","name":"MS CFQ7TTCOLH3L Power Automate Per User Plan","uom":"Annually","units":10,"rows":1},{"cat":1059,"catN":"License","name":"Forcepoint FOP50-RIMPLEM","uom":"Annually","units":10,"rows":1},{"cat":1059,"catN":"License","name":"MS EP2-06604 Office Home &n Business 2024 All Lng APAC EM Retail Online ESD","uom":"One Time","units":7,"rows":4},{"cat":1059,"catN":"License","name":"MS EP2-06604 Office Home & Business 2024 All Lng APAC EM Medialess","uom":"One Time","units":3,"rows":1},{"cat":1059,"catN":"License","name":"Microsoft FQC-10526 Win 11 Pro 64-bit Eng 1PK DSP/OEI DVD","uom":"One Time","units":3,"rows":1},{"cat":1059,"catN":"License","name":"MS EP2-06604 Office Home and Business 2024 All Lng APAC EM Retail Online ESD","uom":"One Time","units":2,"rows":1},{"cat":1059,"catN":"License","name":"MS Office Home and Business 2024 All Lng APAC EM Retail Online ESD","uom":"One Time","units":1,"rows":1},{"cat":1059,"catN":"License","name":"Microsoft Office and Home Business","uom":"One Time","units":1,"rows":1},{"cat":1059,"catN":"License","name":"Microsoft Office Home and Business 2024 All Lng APAC EM Retail Online ESD","uom":"Monthly","units":1,"rows":1},{"cat":1059,"catN":"License","name":"Progress ISN-WSFTPSVR-PREM 8XOV88I0GEI0YG7 WS_FTP SERVER Premier Secure File Transfer with WEB Transfer Module and Unlimited ADHOC Users Null","uom":"Annually","units":1,"rows":1},{"cat":1059,"catN":"License","name":"SVR CV WILDCARD SSL CEPO241211377089","uom":"Annually","units":1,"rows":1},{"cat":1059,"catN":"License","name":"Svs-Duo-Sup-B Cisco Duo Basic Support","uom":"Annually","units":1,"rows":1},{"cat":1059,"catN":"License","name":"Duo Sub Cisco Subscription","uom":"Annually","units":1,"rows":1},{"cat":1059,"catN":"License","name":"ForcePoint FOP60-RMASERVQTR","uom":"Annually","units":1,"rows":1},{"cat":1059,"catN":"License","name":"ForcePoint SPRT Essential Support","uom":"Annually","units":1,"rows":1},{"cat":1109,"catN":"Maintenance Box","name":"Maintenance Box","uom":"Piece","units":10,"rows":1},{"cat":1078,"catN":"Microsoft Office","name":"MS EP2-06604 Office Home and Business 2024","uom":"One Time","units":128,"rows":4},{"cat":1078,"catN":"Microsoft Office","name":"Microsoft Office Home and Business 2024 All Lng APAC EM Retail Online","uom":"One Time","units":14,"rows":4},{"cat":1078,"catN":"Microsoft Office","name":"Microsoft Office Home and Business 2024","uom":"One Time","units":10,"rows":4},{"cat":1078,"catN":"Microsoft Office","name":"MS Office","uom":"One Time","units":9,"rows":5},{"cat":1078,"catN":"Microsoft Office","name":"MICROSOFT FPP EP2-06630 Office Home and Business 2024 English APAC EM Medialess","uom":"Unit","units":3,"rows":3},{"cat":1078,"catN":"Microsoft Office","name":"Microsoft Office","uom":"One Time","units":2,"rows":1},{"cat":1078,"catN":"Microsoft Office","name":"MS EP2-06604 Ofiice Home and Business 2024","uom":"One Time","units":2,"rows":1},{"cat":1078,"catN":"Microsoft Office","name":"MS EP2-06604 Ofiice Home and Business 2024 All lng APAC EM Retail Online ESD","uom":"One Time","units":2,"rows":1},{"cat":1078,"catN":"Microsoft Office","name":"MS EP2-06604 Home and Business 2024","uom":"One Time","units":1,"rows":1},{"cat":1078,"catN":"Microsoft Office","name":"Microsoft Office Home and Business","uom":"One Time","units":1,"rows":1},{"cat":1078,"catN":"Microsoft Office","name":"Microsoft Office Home and Business 2024 English APAC EM Medialess","uom":"One Time","units":1,"rows":1},{"cat":1083,"catN":"Modular Patch","name":"Panduit NetKey Modular Patch","uom":"Piece","units":25,"rows":1},{"cat":1052,"catN":"Monitor","name":"Lenovo ThinkVision Monitor","uom":"Unit","units":247,"rows":128},{"cat":1052,"catN":"Monitor","name":"thinkvision s22e","uom":"pcs","units":196,"rows":196},{"cat":1052,"catN":"Monitor","name":"Lenovo ThinkVision","uom":"Unit","units":21,"rows":17},{"cat":1052,"catN":"Monitor","name":"Lenovo ThinkVision E24-40 23 8\" Monitor","uom":"Unit","units":14,"rows":9},{"cat":1052,"catN":"Monitor","name":"Monitor","uom":"Unit","units":13,"rows":13},{"cat":1052,"catN":"Monitor","name":"Lenovo 64C9MAR6PH E22-40 (S25215FE0) 21.5 Monitor","uom":"Unit","units":12,"rows":10},{"cat":1052,"catN":"Monitor","name":"Lenovo 64C9MAR6PH E22-40 (D25215FE0) 21.5\" Monitor","uom":"Unit","units":6,"rows":6},{"cat":1052,"catN":"Monitor","name":"Lenovo 63FCKARBWW Thinkvision S22i-30","uom":"Unit","units":2,"rows":2},{"cat":1052,"catN":"Monitor","name":"LENOVO ThinkVision S22-4E 21.5' FHD MONITOR","uom":"Unit","units":2,"rows":2},{"cat":1052,"catN":"Monitor","name":"Lenovo ThinkVision S22i-30 21.5 LCD Monitor w/complete Accs & HDMI Cable","uom":"Piece","units":1,"rows":1},{"cat":1052,"catN":"Monitor","name":"Lenovo ThinkVision E24-4D 23.8 Monitor w/Complete Accessories, HDMI Cable & Powercord (LEN64BAMAR1PH)","uom":"Unit","units":1,"rows":1},{"cat":1052,"catN":"Monitor","name":"Lenovo Thinkcentre M70s Gen5, Intelcore i5-14400, 16GBMemory, 256GB SSD + 2TB HSS, Windows 11 Pro, 3YR Warranty","uom":"Unit","units":1,"rows":1},{"cat":1052,"catN":"Monitor","name":"LenovoThinkvision E 24-10","uom":"Unit","units":1,"rows":1},{"cat":1052,"catN":"Monitor","name":"LENOVO E22-30 21.5\" Monitor","uom":"Unit","units":1,"rows":1},{"cat":1052,"catN":"Monitor","name":"Lenovo Monitor","uom":"One Time","units":1,"rows":1},{"cat":1052,"catN":"Monitor","name":"think vision S24e-10 (Spare Unit)","uom":"Unit","units":1,"rows":1},{"cat":1035,"catN":"Mouse","name":"A4Tech OP-720 3D Optical Mouse USB (A4TOP720)","uom":"Unit","units":39,"rows":1},{"cat":1035,"catN":"Mouse","name":"A4TECH OP-720 USB OPTICAL MOUSE","uom":"Unit","units":15,"rows":1},{"cat":1035,"catN":"Mouse","name":"Lenovo Mouse USB (LENMS)","uom":"Unit","units":8,"rows":4},{"cat":1035,"catN":"Mouse","name":"Lenovo wireless mouse","uom":"Unit","units":3,"rows":1},{"cat":1035,"catN":"Mouse","name":"Lenovo Mouse","uom":"Unit","units":1,"rows":1},{"cat":1035,"catN":"Mouse","name":"Mouse","uom":"Piece","units":1,"rows":1},{"cat":1035,"catN":"Mouse","name":"mouse lenove","uom":"Unit","units":1,"rows":1},{"cat":1099,"catN":"Network Attached Storage(NAS)","name":"Synology DS1522+","uom":"Unit","units":3,"rows":3},{"cat":1099,"catN":"Network Attached Storage(NAS)","name":"HPE R6U02A Storeonce 3660 80TB Base System","uom":"Unit","units":1,"rows":1},{"cat":1103,"catN":"Network Security Appliance","name":"Fortinet FG-70F 16XGE RJ45 Ports (Including 7 X Internal Ports, 2 X WAN Ports, 1 X DMZ Port)","uom":"Unit","units":2,"rows":2},{"cat":1102,"catN":"Network Transceiver Module","name":"CISCO SFP-10G-SR-S, 10GBASE-SR SFP Module, Enterprise Class","uom":"Unit","units":16,"rows":16},{"cat":1110,"catN":"PACU","name":"PACU","uom":"Unit","units":2,"rows":2},{"cat":1110,"catN":"PACU","name":"Uniflair PACU (Antipolo Depot)","uom":"Set","units":1,"rows":1},{"cat":1084,"catN":"Patch Cord","name":"Panduit Cat6 Patch Cord","uom":"Piece","units":249,"rows":1},{"cat":1067,"catN":"Pen","name":"XP Pen Artist Pro 24 Gen 2 165HZ 2.5K Display","uom":"Unit","units":2,"rows":2},{"cat":1081,"catN":"POE Switch","name":"POE Switch","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 615 Y0F71A","uom":"Unit","units":9,"rows":9},{"cat":1060,"catN":"Printer","name":"Epson LX-310 Printer","uom":"Unit","units":7,"rows":7},{"cat":1060,"catN":"Printer","name":"Epson LX-310 Impact Printer w/ complete acc (EPLX310)","uom":"Unit","units":6,"rows":6},{"cat":1060,"catN":"Printer","name":"Epson LQ-2190 Printer","uom":"Unit","units":5,"rows":5},{"cat":1060,"catN":"Printer","name":"HPI Y0F71A Smart Tank 615 AIO WL CISS Printer","uom":"Unit","units":5,"rows":4},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 615 AIO WL CISS Printer","uom":"Unit","units":5,"rows":5},{"cat":1060,"catN":"Printer","name":"Printer","uom":"Unit","units":4,"rows":4},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 520 1F3W2A All in One Series","uom":"Unit","units":3,"rows":3},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 615 Printer","uom":"Unit","units":2,"rows":2},{"cat":1060,"catN":"Printer","name":"HP Y0F71A Smart Tank 615 Wireless All-in-One Printer c/comp. accs. & usb cable (HPY0F71A)","uom":"Unit","units":2,"rows":2},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 615 AIO Printer","uom":"Unit","units":2,"rows":2},{"cat":1060,"catN":"Printer","name":"HP Laserjet 108a 4ZB79A Single Functions Speed Printer","uom":"Unit","units":2,"rows":2},{"cat":1060,"catN":"Printer","name":"HP Ink Tank 315","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Ink Tank Wireless 415 (Spare Unit)","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Laser 108a Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP 1F3W2A Smart Tank 520 CISS AIO Printer w/ comp accs & USB cable (HP1F3W2A)","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP 1F3W2A Smart Tank 520 CISS AIO Printer w/ comp. Accs 7 usb cable (HP1F3W2A)","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP 580 Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Color Laserjet Pro MFP 4303FDW","uom":"Box","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 615 Wireless All-in-One Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Y0F71A Smart Tank 615 Wireless All-in-One Printer w/ Complete Acc & USB Cable (HPY0F71A)","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Y0F71A Smart Tank 615 Wireless All-in-One Printer w/Complete Accessories & USB Cable (HPY0F71A)","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 580 1F3Y2A All in One Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 210 Wireless Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Smart Tank 210 Wireless Printer/complete accs & usb cable (HP3D4L3A)","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP LJ PRO 4003DN Printer SF Mono","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP printer Desktop GT 5810 Spare unit","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HP Printer Smart Tank 580 (Spare Unit)","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"EPSON LQ22190 C11CA92051 Printer HP Smart Tank 615 AIO WL CISS Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"Epson LX-310 Impact Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"EPSON C11CA92051 LQ-2190 DOT MATRIX PRINTER","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"EPSON L14150 Print","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"Epson L5290 EcoTankPrinter","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"EPSON LQ2190 C11CA92051 Printer","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"CANON 5539C004 Canon-Selphy CP1500 Black","uom":"Unit","units":1,"rows":1},{"cat":1060,"catN":"Printer","name":"HPI 2Z600A Laserjet Pro 4003DN Printer","uom":"Unit","units":1,"rows":1},{"cat":1094,"catN":"Printer Supplies","name":"Brother TZE-631 Brother-P-Touch","uom":"Unit","units":10,"rows":1},{"cat":1094,"catN":"Printer Supplies","name":"CANON 3115B001 Canon-KP-108In Papers & Inks","uom":"Unit","units":2,"rows":1},{"cat":1063,"catN":"Printhead","name":"HP PRINTERHEAD X4E75AA (BLACK)","uom":"pcs","units":42,"rows":1},{"cat":1063,"catN":"Printhead","name":"LX310 Printerhead","uom":"pcs","units":30,"rows":1},{"cat":1063,"catN":"Printhead","name":"HP PRINTERHEAD M0H51AA (BLACK)","uom":"pcs","units":26,"rows":1},{"cat":1063,"catN":"Printhead","name":"LQ2190 PRINTERHEAD","uom":"pcs","units":18,"rows":1},{"cat":1061,"catN":"Projector","name":"ASUS Zen Beam E2 Mini LED Projector","uom":"Unit","units":4,"rows":4},{"cat":1061,"catN":"Projector","name":"ASUS Zenbeam L2 Smart Portable LED Projector 960 LED Lumens 1080P","uom":"Unit","units":1,"rows":1},{"cat":1061,"catN":"Projector","name":"ASUS Zenbeam L2 Smart Portable LED Projector 980 LED Lumens 1080P","uom":"Unit","units":1,"rows":1},{"cat":1061,"catN":"Projector","name":"Casio Projector","uom":"Unit","units":1,"rows":1},{"cat":1061,"catN":"Projector","name":"Casio XJ-F200WN Multimedia Projector","uom":"Unit","units":1,"rows":1},{"cat":1061,"catN":"Projector","name":"Projector","uom":"Unit","units":1,"rows":1},{"cat":1111,"catN":"Rack","name":"APC NetShelter","uom":"Unit","units":1,"rows":1},{"cat":1091,"catN":"Recorder","name":"Dahua 8CH NVR Recorder","uom":"Unit","units":4,"rows":1},{"cat":1091,"catN":"Recorder","name":"Dahua 32CH NVR Recorder","uom":"Unit","units":1,"rows":1},{"cat":1104,"catN":"Scanner","name":"HP ScanJet Pro n4600 fnw1 Network Scanner w/ Complete accs & usb cable (HP20G07A)","uom":"Unit","units":1,"rows":1},{"cat":1098,"catN":"Server","name":"HPE P52499-B21 DL360 GEN 11 8SFF CTO SERVER","uom":"Unit","units":3,"rows":3},{"cat":1098,"catN":"Server","name":"HPE P52499-B21 DL360 GEN11 8SFF CTO SERVER","uom":"Unit","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Preventive Maintenance","uom":"Contract","units":33,"rows":5},{"cat":1072,"catN":"Service","name":"ForcePoint FOP70-RServices","uom":"Monthly","units":20,"rows":2},{"cat":1072,"catN":"Service","name":"ForcePoint FOP50-RIMPLEM","uom":"Contract","units":10,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO HXDP-M5-DC-PR-R HYPERFLEX DATA PLATFORM M5 DATACENTER PREMIER 5628378093 411182949","uom":"Contract","units":3,"rows":3},{"cat":1072,"catN":"Service","name":"Implementation","uom":"Contract","units":2,"rows":2},{"cat":1072,"catN":"Service","name":"Lenovo 5PS0Q11763 Protection","uom":"Contract","units":2,"rows":1},{"cat":1072,"catN":"Service","name":"Lenovo 5WS0T36199 Warranty 3Y Premier Support NBD (LEN5WS0T36199)","uom":"Contract","units":2,"rows":1},{"cat":1072,"catN":"Service","name":"SERVICE CHARGE SERVICES REPAIR SERVICES FROM EXTERNALS SUPPLIER","uom":"Contract","units":2,"rows":2},{"cat":1072,"catN":"Service","name":"Structured Cabling","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Secpod Sanernow On-Premise Patch Management App and Vulnerability Management App Sanernow On-Premise Ancor One (1) Server with 1year Service Agreement","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Service Charge","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Uniflair ROP#1-5TR Repair of 1 Unit 5TR Unifalir Pacu","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"IT Server Room build up","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Schneider Electric SE-ROP#2 Repair of Pacu #2 -10TR Pacu of Head Office","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Implementation infrastructure PMS and Firmware upgrade","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Implementation Service NAV 2018","uom":"One Time","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"HP Smart Tank 615 Printer","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"ForcePoint FOP60-RMASERVQTR","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"ForcePoint SPRT Essential Support","uom":"Annually","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO HXDP-M5-SW-MY HX DATA PLATFORM M5 MULTI-YEAR SUBSCRIPTION FOR TERMS 13-60 411182949","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP-650BAC2 UCS 5108 BLADE SERVER AC2 CHASIS/0 PSU/8 FANS /0 FEX FOX2237P4LQ 201878042","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP-9418516 ^ MDS 9148S 16G FC SWITCH, W12  ACTIVE PORTS + 16G 5W SFPs JPG223700K7 201878042","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP-9418516 ^MD5 9148S 16G FC SWITCH, W/12 ACTIVE PORTS + 16G 5W SFPs JPG2236006T 201878042","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP--BB200M5U 5NTC 24X7X4 UCS B200 M5 BLADER FCH22357059","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP--BB200M5U 5NTC 24X7X4 UCS B200 M5 BLADER FCH223571CZ 201878042","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP--BB200M5U 5NTC 24X7X4 UCS B200 M5 BLADER W/O CPU MEM FCH2235708Y 201878042","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP-FIM6324 5NTC Z4X7X4 UCS 6324 IN-CHASSIS FI WITH 4 UP, 1X40G EXP PORT 16 10GB FCH22337RPG 201878042","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT -C55HEJMI CISCO - TABLE MICROPHONE WITH JACK PLUG 5NTC-8X5XND [1 GET271901G1 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C50YK9DE CISCO - WEBEX DESK PRO SNTC-8X5XNBD [12] FOC2739JGEQ 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C55HEJMI CISCO-TABLE MICROPHONE WITH JACK PLUG 5NTC-8X5XNBD (1GET271900BD 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C55HEJMI CISCO-TABLE MICROPHONE WITH JACK PLUG 5NTC-8X5XNBD [1GET271900AB 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C55HEJMI CISCO-TABLE MICROPHONE WITH JACK PLUG 5NTC-8X5XNBD1 GET271901FN 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C55ZK9BR CISCO-WEBEX BOARD PRO 75 5NTC-8X5XNBD [12] QZ52736K01C 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C55ZK9BR CISCO-WEBEX BOARD PRO 75 SNTC 8X5XNBD [12] WZ52736K008 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C5T10LQS CISCO CISCO ROOM NAVIGATOR - TABLE STAND, FOC2741JLEZ 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C5T10LQS CISCO ROOM  NAVIGATOR - TABLE STAND, FOC2735HMC8 204444799","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C9800LCL 5NTC-8X5XNBD CISCO CATALYST 9800-L FCL2432001A 203653247","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNT-C9800LCL 5NTC-8X5XNBD CISCO CATALYST 9800-L WIRELESS CONTROLLER [1 FCL2432000X 203653247","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"CISCO CON-SNTP -FIM6324- SNTC 24X7X4 UCS 6324 IN-CHASSIS FI WITH 4 UP, 1X40G EXP PORT 16 10GB FCH22337RNJ 201878042","uom":"Contract","units":1,"rows":1},{"cat":1072,"catN":"Service","name":"Btech BT5442/B Fixed Wall Mount - Landscape","uom":"Contract","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"Cisco Duo Security Renewal with Sub ID: 1023047","uom":"Annually","units":260,"rows":1},{"cat":1073,"catN":"Software","name":"Omnissa Workspace One Renewal with SID#4142237093","uom":"Annually","units":200,"rows":1},{"cat":1073,"catN":"Software","name":"MS CFQ7TTC0LDPB 365 Business Standard Null","uom":"Annually","units":50,"rows":1},{"cat":1073,"catN":"Software","name":"MS CFQ7TTC0LH3L - Power Automate Per User Plan Null","uom":"Annually","units":10,"rows":1},{"cat":1073,"catN":"Software","name":"Virdi Alpeta Standard Ubio Alpeta Standard License","uom":"Unit","units":6,"rows":1},{"cat":1073,"catN":"Software","name":"Omissa HZ8-ADC 10-B1-1Y TLSS-C Omnissa - Horizon 8 Advanced Term with WF For VDI Edition:","uom":"Annually","units":5,"rows":1},{"cat":1073,"catN":"Software","name":"MS Support - NAV Dynamics NAV 2018","uom":"One Time","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"MS-Dynamic LIL Microsost DYN365 Business Central Premium","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"Sanernow ISN-PM-23-06-1002 1YSECPOD Sanernow On-Cloud Patch Management App","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"Sanernow REN-ISN VM-23-06-SECPOD Sanernow On-Cloud Vulnerability Management App","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"Web-Lic MailMarshal Service Agreement","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"WEB-LIC MAILMARSHAL SERVICE AGREEMENT (1 YEAR) 100 USER LICENSE","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"Webmarshal Service Agreement","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"WEBMARSHAL SERVICE AGREEMENT (1 YEAR) 100 USER LICENSE","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"SVS-Duo-Sup-B Cisco Duo Basic Support","uom":"Annually","units":1,"rows":1},{"cat":1073,"catN":"Software","name":"Duo Sub Cisco Duo Subscription","uom":"Annually","units":1,"rows":1},{"cat":1106,"catN":"SSD","name":"Samsung MZ-77E4T0BW 4TB SSD 870 EVO 2.5","uom":"Unit","units":10,"rows":10},{"cat":1106,"catN":"SSD","name":"TRANSCEND TS512GMTE410S 512GBM.2 2242 PCIE GEN 4X4, NVME, 3D TLC, DRAM-LESS","uom":"Unit","units":3,"rows":3},{"cat":1106,"catN":"SSD","name":"Sandisk SDSSDE61-1T00-G25","uom":"Unit","units":2,"rows":2},{"cat":1100,"catN":"Storage Area Network(SAN)","name":"HPE R7R97A SN3600B 24/8 8P 32GB SW SPF FC SWCH","uom":"Unit","units":2,"rows":2},{"cat":1100,"catN":"Storage Area Network(SAN)","name":"HPE S3V93A GLPRV CLD W/ AL STC MP 2U CHASSIS","uom":"Unit","units":1,"rows":1},{"cat":1092,"catN":"Switch","name":"Dahua 8 Port POE Gigabit Switch","uom":"Unit","units":4,"rows":1},{"cat":1092,"catN":"Switch","name":"CISCO C9200L-24P-4X-E Catalyst 9200L 24-port POE+, 4 X 10G, Network Essentials","uom":"Unit","units":3,"rows":3},{"cat":1092,"catN":"Switch","name":"CISCO C9200L-48P-4X-E Catalyst 9200 48-port POE+, 4 X 10G, Network Essentials","uom":"Unit","units":2,"rows":2},{"cat":1092,"catN":"Switch","name":"CISCO C9300-24T-E Catalyst 9000 Compact switch 12-port Data only, Essentials","uom":"Unit","units":1,"rows":1},{"cat":1092,"catN":"Switch","name":"CISCO C9300-48P-E Catalyst 9300 48-port POE+, Network Essentials","uom":"Unit","units":1,"rows":1},{"cat":1092,"catN":"Switch","name":"CISCO C1300-8FP-2G Catalyst 1300-port GE, Full POE, 2X1G Combo","uom":"Unit","units":1,"rows":1},{"cat":1092,"catN":"Switch","name":"CISCO C1300-8P-E-2G Catalyst 1300 8-port GE,POE, EXT PS, 2X1G Combo","uom":"Unit","units":1,"rows":1},{"cat":1092,"catN":"Switch","name":"CISCO C9200CX-12T-2X2G-E","uom":"Unit","units":1,"rows":1},{"cat":1112,"catN":"Synology","name":"Synology Enterprise Sata HDD","uom":"Unit","units":10,"rows":10},{"cat":1112,"catN":"Synology","name":"Synology","uom":"Unit","units":2,"rows":2},{"cat":1058,"catN":"Tape","name":"Brother TZE-631-P-Touch TZ Tape 631, 12MM Black on Yellow Tape","uom":"Unit","units":1,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET CF226XC/26x (BLACK ONLY)","uom":"pcs","units":61,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET CF276XC/76X (BLACK)","uom":"pcs","units":52,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 110A/X (BLACK)","uom":"pcs","units":40,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 202X (BLACK)","uom":"pcs","units":35,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 416X (CYAN)","uom":"pcs","units":27,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 416X (MAGENTA)","uom":"pcs","units":27,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 85A (BLACK ONLY)","uom":"pcs","units":26,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 151X (BLACK ONLY)","uom":"pcs","units":23,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 202X (YELLOW)","uom":"pcs","units":22,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 202X (CYAN)","uom":"pcs","units":21,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 202X (MAGENTA)","uom":"pcs","units":20,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 230A (CYAN)","uom":"pcs","units":17,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 230A (MAGENTA)","uom":"pcs","units":16,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 410X (CYAN)","uom":"pcs","units":13,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 230A (YELLOW)","uom":"pcs","units":12,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 230A (BLACK)","uom":"pcs","units":11,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 410X (MAGENTA)","uom":"pcs","units":7,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 416X (YELLOW)","uom":"pcs","units":7,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 107A (BLACK)","uom":"pcs","units":6,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 416X (BLACK)","uom":"pcs","units":6,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET CF410XC (BLACK)","uom":"pcs","units":4,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 410X (YELLOW)","uom":"pcs","units":4,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 410X (BLACK)","uom":"pcs","units":3,"rows":1},{"cat":1076,"catN":"Toner","name":"EPSON 057 (CYAN)","uom":"pcs","units":3,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET W2043XC (MAGENTA)","uom":"pcs","units":2,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET CF413XC (MAGENTA)","uom":"pcs","units":1,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET W2040XC (BLACK)","uom":"pcs","units":1,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET W2042XC (YELLOW)","uom":"pcs","units":1,"rows":1},{"cat":1076,"catN":"Toner","name":"HP LASERJET 80X (BLACK)","uom":"pcs","units":1,"rows":1},{"cat":1076,"catN":"Toner","name":"Toner Cartridge","uom":"Piece","units":1,"rows":1},{"cat":1057,"catN":"TV","name":"Samsung-65\" UHD Android-13OS, 32G Flash Memory Size, 3,840x2,160 Resolution, 400 NIT, 8MS RESPONSE TIME, 16/7, IR TOUCH TECHNOLOGY, ADS Panel Type, 25% Glass Haze","uom":"Unit","units":1,"rows":1},{"cat":1057,"catN":"TV","name":"Panasonic LED TV 43","uom":"Unit","units":1,"rows":1},{"cat":1057,"catN":"TV","name":"Panasonic LED TV NS600 43","uom":"Unit","units":1,"rows":1},{"cat":1054,"catN":"TV Bracket","name":"BTECH BT5442/B - \"55\" - 80\" for large to extra large screens","uom":"Piece","units":1,"rows":1},{"cat":1047,"catN":"UPS","name":"APC BK650-AS Back-UPS","uom":"Unit","units":224,"rows":22},{"cat":1047,"catN":"UPS","name":"CSB BATTERY 12 Volts, 7 AH","uom":"Unit","units":50,"rows":1},{"cat":1047,"catN":"UPS","name":"APC Back-UPS CS BK650-AS (APCBK650AS)","uom":"Unit","units":18,"rows":10},{"cat":1047,"catN":"UPS","name":"UPS","uom":"Unit","units":6,"rows":6},{"cat":1047,"catN":"UPS","name":"APC Back-UPS CS BK650","uom":"Unit","units":5,"rows":5},{"cat":1047,"catN":"UPS","name":"APC BK650-AS BACK UPS","uom":"Unit","units":3,"rows":3},{"cat":1047,"catN":"UPS","name":"Vertiv PSA650-PH Line Interactive UPS","uom":"Unit","units":3,"rows":3},{"cat":1047,"catN":"UPS","name":"APC BK-650-AS Back UPS","uom":"Unit","units":1,"rows":1},{"cat":1047,"catN":"UPS","name":"BACKUP UPS APC 650","uom":"Unit","units":1,"rows":1},{"cat":1047,"catN":"UPS","name":"APC Back-UPS CS BK650-AS","uom":"Contract","units":1,"rows":1},{"cat":1047,"catN":"UPS","name":"APC 650 UPS Battery","uom":"Unit","units":1,"rows":1},{"cat":1047,"catN":"UPS","name":"APC BACK UP UPS 650","uom":"Unit","units":1,"rows":1},{"cat":1047,"catN":"UPS","name":"APC Back-UPS","uom":"Unit","units":1,"rows":1},{"cat":1053,"catN":"Webcam","name":"LOGITECH C925E WEBCAM","uom":"Unit","units":4,"rows":4},{"cat":1053,"catN":"Webcam","name":"Logitech C925e Business Webcam","uom":"Piece","units":2,"rows":1}];
+
+/* Plain-language label, description and search keywords per category.
+   group drives the small badge on each card. */
+const META = {
+  'Monitor':                    { label:'Monitor',              group:'Computer',    desc:'An extra screen for your desk.',                       kw:'screen display second monitor' },
+  'CPU':                        { label:'Desktop computer',     group:'Computer',    desc:'A complete desktop computer for your workstation.',    kw:'pc cpu desktop tower computer' },
+  'Laptop':                     { label:'Laptop',               group:'Computer',    desc:'A portable computer you can carry to meetings.',       kw:'notebook portable laptop' },
+
+  'Keyboard':                   { label:'Keyboard',             group:'Accessory',   desc:'A typing keyboard for your computer.',                 kw:'typing keys keyboard' },
+  'Mouse':                      { label:'Mouse',                group:'Accessory',   desc:'A mouse for your computer.',                           kw:'pointer click mouse' },
+  'Keyboard and Mouse':         { label:'Keyboard & mouse set', group:'Accessory',   desc:'A matching keyboard and mouse together.',              kw:'combo set keyboard mouse' },
+  'Headset':                    { label:'Headset',              group:'Accessory',   desc:'Headphones with a microphone for calls.',              kw:'headphones mic earphones calls' },
+  'Webcam':                     { label:'Webcam',               group:'Accessory',   desc:'A camera for video calls.',                            kw:'camera video call webcam' },
+  'Flashdrive':                 { label:'Flash drive',          group:'Accessory',   desc:'A small USB stick for carrying files.',                kw:'usb flash drive thumb stick' },
+  'Hard disk':                  { label:'Hard disk',            group:'Accessory',   desc:'Extra storage for your computer.',                     kw:'storage hdd disk' },
+  'SSD':                        { label:'Solid state drive',    group:'Accessory',   desc:'Fast storage that makes a computer start quicker.',    kw:'ssd storage fast disk' },
+  'Adaptor':                    { label:'Adapter',              group:'Accessory',   desc:'A connector that lets two different ports fit together.', kw:'adapter dongle converter' },
+  'Cable':                      { label:'Cable',                group:'Accessory',   desc:'Cables for connecting computers and devices.',         kw:'cable cord wire' },
+  'HDMI':                       { label:'HDMI cable',           group:'Accessory',   desc:'A cable that connects a screen to a computer.',        kw:'hdmi display cable' },
+  'Laptop Bag':                 { label:'Laptop bag',           group:'Accessory',   desc:'A bag for carrying a laptop.',                         kw:'bag carry case' },
+  'Laptop Case':                { label:'Laptop case',          group:'Accessory',   desc:'A protective case for a laptop.',                      kw:'case cover sleeve' },
+  'Case with Keyboard':         { label:'Tablet case',          group:'Accessory',   desc:'A case with a built-in keyboard for a tablet.',        kw:'tablet case keyboard cover' },
+  'Clicker/Pointer':            { label:'Presentation clicker', group:'Accessory',   desc:'A remote for moving through slides.',                  kw:'clicker pointer presenter slides' },
+  'Pen':                        { label:'Digital pen',          group:'Accessory',   desc:'A pen for drawing on a touchscreen device.',           kw:'stylus pen touchscreen' },
+  'Battery':                    { label:'Battery',              group:'Accessory',   desc:'A replacement battery.',                               kw:'battery power cell' },
+  'Hardware Components':        { label:'Computer parts',       group:'Accessory',   desc:'Internal parts. IT will confirm the exact part with you.', kw:'parts components memory ram power supply' },
+  'DVD Writer':                 { label:'Disc drive',           group:'Accessory',   desc:'A drive that reads and writes discs.',                 kw:'dvd cd writer drive' },
+  'Camera':                     { label:'Camera',               group:'Accessory',   desc:'A camera for photos or video.',                        kw:'camera photo video' },
+  'Recorder':                   { label:'Recorder',             group:'Accessory',   desc:'A device that records video or audio.',                kw:'recorder video audio' },
+
+  'UPS':                        { label:'Battery backup',       group:'Power',       desc:'Keeps your computer on during a power cut.',           kw:'ups battery backup power' },
+
+  'Printer':                    { label:'Printer',              group:'Printing',    desc:'A printer for your area.',                             kw:'printer print' },
+  'Toner':                      { label:'Toner',                group:'Printing',    desc:'Powder refill for a laser printer.',                   kw:'toner powder laser printer' },
+  'Ink':                        { label:'Ink',                  group:'Printing',    desc:'Ink refill for a printer.',                            kw:'ink cartridge printer' },
+  'Printhead':                  { label:'Printhead',            group:'Printing',    desc:'The part of a printer that puts ink on paper.',        kw:'printhead printer part' },
+  'Maintenance Box':            { label:'Maintenance box',      group:'Printing',    desc:'A replacement waste box for certain printers.',        kw:'maintenance box printer waste' },
+  'Printer Supplies':           { label:'Printer supplies',     group:'Printing',    desc:'Paper, labels, and other printing consumables.',       kw:'paper labels supplies printing' },
+  'Scanner':                    { label:'Scanner',              group:'Printing',    desc:'Turns paper documents into files.',                    kw:'scan scanner document' },
+
+  'Patch Cord':                 { label:'Network cable',        group:'Network',     desc:'A cable that connects a computer to the network.',     kw:'lan ethernet network cable patch' },
+  'Jack Module':                { label:'Network wall port',    group:'Network',     desc:'A wall port part for a network connection.',           kw:'network port jack wall module' },
+  'Modular Patch':              { label:'Patch panel module',   group:'Network',     desc:'A port module for the network cabinet.',               kw:'network port modular patch panel' },
+  'IP Phone':                   { label:'Desk phone',           group:'Network',     desc:'A desk phone that runs on the office network.',        kw:'phone desk ip telephone' },
+
+  'Cellphone':                  { label:'Company cellphone',    group:'Mobile',      desc:'A company mobile phone.',                              kw:'mobile phone cellphone sim' },
+
+  'Projector':                  { label:'Projector',            group:'Meeting room',desc:'A projector for presentations.',                       kw:'projector presentation meeting' },
+  'TV':                         { label:'TV / large display',   group:'Meeting room',desc:'A large screen for a meeting room.',                   kw:'tv screen display monitor television' },
+  'TV Bracket':                 { label:'TV bracket',           group:'Meeting room',desc:'A wall mount for a TV.',                               kw:'tv bracket mount wall' },
+
+  'Biometrics':                 { label:'Fingerprint device',   group:'Security',    desc:'A fingerprint device for attendance or access.',       kw:'biometrics fingerprint attendance' }
+};
+
+/* ── build the item list ────────────────────────────────────────── */
+const ITEMS = (() => {
+  const map = new Map();
+  STOCK.forEach(r => {
+    const meta = META[r.catN];
+    if (!meta || r.units <= 0) return;
+    if (!map.has(r.cat)) {
+      map.set(r.cat, { id: r.cat, raw: r.catN, label: meta.label, group: meta.group, desc: meta.desc, kw: meta.kw, units: 0 });
+    }
+    map.get(r.cat).units += r.units;
+  });
+  return [...map.values()];
+})();
+
+/* ── state ──────────────────────────────────────────────────────── */
+const picked = new Map();      // categoryId -> quantity
+let signed = false;
+let activeGroup = '';
+let showAll = false;
+
+const $ = id => document.getElementById(id);
+const searchEl = $('reqSearch'), searchClear = $('reqSearchClear');
+const chipsEl = $('reqChips'), listEl = $('pickList'), noResults = $('noResults');
+const resultCount = $('resultCount'), catalogCount = $('catalogCount'), toggleAll = $('toggleAll');
+const lineList = $('lineList'), linesAside = $('linesAside');
+const sendSum = $('sendSum'), submitBtn = $('submitBtn');
+const heroCount = $('heroCount'), heroLabel = $('heroLabel');
+const sigPad = $('sigPad'), sigCanvas = $('sigCanvas'), sigMsg = $('sigMsg'), sigClear = $('sigClear');
+const toast = $('toast');
+
+const itemById = id => ITEMS.find(i => i.id === id);
+
+/* Reading order for the default "Common items first" sort. */
+const GROUP_ORDER = ['Computer', 'Accessory', 'Printing', 'Network', 'Meeting room', 'Power', 'Mobile', 'Security'];
+const groupRank = g => {
+  const i = GROUP_ORDER.indexOf(g);
+  return i === -1 ? GROUP_ORDER.length : i;
+};
+
+/* ── helpers ────────────────────────────────────────────────────── */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+}
+function stockText(n) {
+  return n <= 3 ? 'Only ' + n + ' left' : n.toLocaleString() + ' available';
+}
+
+/* ── card grid ──────────────────────────────────────────────────── */
+/* Items people ask for most, shown before any search. */
+const COMMON = [1052, 1039, 1035, 1050, 1060, 1076, 1084, 1047];
+
+/* ── picker list ────────────────────────────────────────────────── */
+function renderChips() {
+  const groups = [...new Set(ITEMS.map(i => i.group))].sort((a, b) => groupRank(a) - groupRank(b));
+  const all = [{ id: '', label: 'All' }].concat(groups.map(g => ({ id: g, label: g })));
+  chipsEl.innerHTML = all.map(g =>
+    '<button type="button" class="' + (activeGroup === g.id ? 'is-active' : '') + '" data-group="' + escapeHtml(g.id) + '">' +
+      escapeHtml(g.label) +
+    '</button>'
+  ).join('');
+}
+
+function visibleItems() {
+  const q = searchEl.value.trim().toLowerCase();
+  const filtering = q || activeGroup;
+  const term = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = term ? new RegExp('\\b' + term, 'i') : null;
+
+  let rows = ITEMS.filter(i =>
+    (!activeGroup || i.group === activeGroup) &&
+    (!re || re.test(i.label) || re.test(i.desc) || re.test(i.group) || re.test(i.kw))
+  );
+
+  if (!filtering && !showAll) rows = rows.filter(i => COMMON.includes(i.id));
+
+  return rows.sort((a, b) =>
+    groupRank(a.group) - groupRank(b.group) || b.units - a.units || a.label.localeCompare(b.label)
+  );
+}
+
+function renderList() {
+  const rows = visibleItems();
+  const q = searchEl.value.trim();
+
+  catalogCount.textContent = ITEMS.length;
+  noResults.hidden = rows.length > 0;
+  searchClear.hidden = !q;
+
+  if (q) {
+    resultCount.innerHTML = '<b>' + rows.length + '</b> ' + (rows.length === 1 ? 'result' : 'results') +
+      ' for &ldquo;' + escapeHtml(q) + '&rdquo;';
+  } else if (activeGroup) {
+    resultCount.innerHTML = '<b>' + rows.length + '</b> in ' + escapeHtml(activeGroup);
+  } else if (showAll) {
+    resultCount.innerHTML = '<b>' + rows.length + '</b> kinds of item IT can give you';
+  } else {
+    resultCount.innerHTML = '<b>' + rows.length + '</b> items people ask for most';
+  }
+
+  toggleAll.hidden = !!(q || activeGroup);
+  toggleAll.textContent = showAll ? 'Show common items only' : 'Show all ' + ITEMS.length + ' kinds of item';
+
+  listEl.innerHTML = rows.map(i => {
+    const qty = picked.get(i.id) || 0;
+    const low = i.units <= 3 ? ' is-low' : '';
+    const control = qty
+      ? '<span class="req-qty">' +
+          '<button type="button" data-act="dec" data-id="' + i.id + '"' + (qty <= 1 ? ' disabled' : '') + '>\u2212</button>' +
+          '<span>' + qty + '</span>' +
+          '<button type="button" data-act="inc" data-id="' + i.id + '"' + (qty >= i.units ? ' disabled' : '') + '>+</button>' +
+        '</span>'
+      : '<button type="button" class="portal-button portal-button--outline pick-row__add" data-act="add" data-id="' + i.id + '">' +
+          '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>';
+
+    return '<div class="pick-row' + (qty ? ' is-added' : '') + '">' +
+      '<div class="pick-row__main">' +
+        '<div class="pick-row__name">' + escapeHtml(i.label) + '</div>' +
+        '<div class="pick-row__desc">' + escapeHtml(i.desc) + '</div>' +
+      '</div>' +
+      '<div class="pick-row__side">' +
+        '<span class="pick-row__stock' + low + '"><i></i>' + stockText(i.units) + '</span>' +
+        control +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+/* ── request lines ──────────────────────────────────────────────── */
+function renderLines() {
+  const entries = [...picked.entries()];
+  const total = entries.reduce((s, [, q]) => s + q, 0);
+
+  linesAside.textContent = total
+    ? total + (total === 1 ? ' item' : ' items') + ' \u00b7 ' + entries.length + (entries.length === 1 ? ' kind' : ' kinds')
+    : 'Nothing added yet';
+
+  if (!entries.length) {
+    lineList.innerHTML = '<div class="req-lines__empty">Nothing here yet. Add something in step 1.</div>';
+  } else {
+    lineList.innerHTML = entries.map(([id, qty]) => {
+      const i = itemById(id);
+      return '<div class="req-line">' +
+        '<div class="req-line__body">' +
+          '<div class="req-line__name">' + escapeHtml(i.label) + '</div>' +
+          '<div class="req-line__meta">' + escapeHtml(i.group) + ' \u00b7 ' + i.units.toLocaleString() + ' in stock</div>' +
+        '</div>' +
+        '<span class="req-qty">' +
+          '<button type="button" data-act="dec" data-id="' + id + '"' + (qty <= 1 ? ' disabled' : '') + '>\u2212</button>' +
+          '<span>' + qty + '</span>' +
+          '<button type="button" data-act="inc" data-id="' + id + '"' + (qty >= i.units ? ' disabled' : '') + '>+</button>' +
+        '</span>' +
+        '<button type="button" class="req-rm" data-act="rm" data-id="' + id + '" title="Remove">' +
+          '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+        '</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  heroCount.textContent = total;
+  heroLabel.textContent = total === 1 ? 'item in your request' : 'items in your request';
+
+  if (!total) {
+    sendSum.innerHTML = 'Nothing selected yet';
+  } else if (!signed) {
+    sendSum.innerHTML = '<b>' + total + (total === 1 ? ' item' : ' items') + '</b> \u00b7 <em>sign below to submit</em>';
+  } else {
+    sendSum.innerHTML = '<b>' + total + (total === 1 ? ' item' : ' items') + '</b> \u00b7 ready to send';
+  }
+
+  submitBtn.disabled = !(total > 0 && signed);
+}
+
+function refresh() {
+  renderList();
+  renderLines();
+}
+
+/* ── events ─────────────────────────────────────────────────────── */
+searchEl.addEventListener('input', renderList);
+
+searchClear.addEventListener('click', () => {
+  searchEl.value = '';
+  searchEl.focus();
+  renderList();
+});
+
+chipsEl.addEventListener('click', e => {
+  const btn = e.target.closest('[data-group]');
+  if (!btn) return;
+  activeGroup = btn.dataset.group;
+  renderChips();
+  renderList();
+});
+
+toggleAll.addEventListener('click', () => {
+  showAll = !showAll;
+  renderList();
+});
+
+listEl.addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const act = btn.dataset.act;
+  const item = itemById(id);
+
+  if (act === 'add') { picked.set(id, 1); refresh(); return; }
+
+  const next = (picked.get(id) || 1) + (act === 'inc' ? 1 : -1);
+  picked.set(id, Math.max(1, Math.min(item.units, next)));
+  refresh();
+});
+
+lineList.addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const act = btn.dataset.act;
+
+  if (act === 'rm') { picked.delete(id); refresh(); return; }
+
+  const item = itemById(id);
+  const next = (picked.get(id) || 1) + (act === 'inc' ? 1 : -1);
+  picked.set(id, Math.max(1, Math.min(item.units, next)));
+  refresh();
+});
+
+/* ── signature pad ──────────────────────────────────────────────── */
+const ctx = sigCanvas.getContext('2d');
+let drawing = false, hasInk = false;
+
+function inkColor() {
+  return getComputedStyle(document.documentElement).getPropertyValue('--portal-navy').trim() || '#14263c';
+}
+
+function sizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = sigCanvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const snapshot = hasInk ? sigCanvas.toDataURL() : null;
+
+  sigCanvas.width = Math.round(rect.width * dpr);
+  sigCanvas.height = Math.round(rect.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = inkColor();
+
+  if (snapshot) {
+    const img = new Image();
+    img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
+    img.src = snapshot;
+  }
+}
+
+function point(ev) {
+  const r = sigCanvas.getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+
+sigCanvas.addEventListener('pointerdown', ev => {
+  ev.preventDefault();
+  sigCanvas.setPointerCapture(ev.pointerId);
+  drawing = true;
+  ctx.strokeStyle = inkColor();
+  const p = point(ev);
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+});
+
+sigCanvas.addEventListener('pointermove', ev => {
+  if (!drawing) return;
+  const p = point(ev);
+  ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+
+  if (!hasInk) {
+    hasInk = true;
+    signed = true;
+    sigPad.classList.add('is-signed');
+    sigMsg.textContent = 'Signed. This signature goes on your request.';
+    sigMsg.classList.add('is-ok');
+    sigClear.disabled = false;
+    renderLines();
+  }
+});
+
+['pointerup', 'pointerleave', 'pointercancel'].forEach(t =>
+  sigCanvas.addEventListener(t, () => { drawing = false; })
+);
+
+sigClear.addEventListener('click', () => {
+  ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+  hasInk = false;
+  signed = false;
+  sigPad.classList.remove('is-signed');
+  sigMsg.textContent = 'Your signature confirms you asked for these items.';
+  sigMsg.classList.remove('is-ok');
+  sigClear.disabled = true;
+  renderLines();
+});
+
+/* ── submit ─────────────────────────────────────────────────────── */
+let toastTimer = null;
+function say(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+submitBtn.addEventListener('click', () => {
+  const entries = [...picked.entries()];
+  const total = entries.reduce((s, [, q]) => s + q, 0);
+  if (!total) return say('Add at least one item first.');
+  if (!signed) return say('Please sign before submitting.');
+
+  const ref = 'REQ-2026-' + String(Math.floor(Math.random() * 9000) + 1000);
+
+  $('formArea').innerHTML =
+    '<section class="req-done">' +
+      '<div class="req-done__ring"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>' +
+      '<h2>Your request was sent to IT</h2>' +
+      '<p><b>' + total + (total === 1 ? ' item' : ' items') + '</b> requested.</p>' +
+      '<p>IT will prepare your items and email you at russel.mercado@yakult.phil when they are ready.</p>' +
+      '<div class="req-done__ref">' + ref + '</div>' +
+      '<div><button type="button" class="portal-button portal-button--outline" onclick="location.reload()">Make another request</button></div>' +
+    '</section>';
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+/* ── boot ───────────────────────────────────────────────────────── */
+sizeCanvas();
+window.addEventListener('resize', sizeCanvas);
+renderChips();
+refresh();
+</script>
+</body>
+</html>

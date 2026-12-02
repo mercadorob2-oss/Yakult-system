@@ -1,4 +1,4 @@
-﻿﻿using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
@@ -867,6 +867,11 @@ namespace Yakult.Inventory.App.Pages.Admin.AccountManagement
 
         public string LastLoginDisplay => LastLoginDate?.ToString("yyyy-MM-dd HH:mm") ?? "Never";
 
+        /// <summary>Text shown in the AD Account column of the account list.</summary>
+        public string AdAccountDisplay => string.IsNullOrWhiteSpace(AdAccountName) ? "Not linked" : AdAccountName;
+
+        public bool IsAdLinked => !string.IsNullOrWhiteSpace(AdAccountName);
+
         public string StatusDisplay
         {
             get
@@ -1199,7 +1204,14 @@ namespace Yakult.Inventory.App.Pages.Admin.AccountManagement
 
                     if (_isEdit)
                     {
-                        using (var cmd = new SqlCommand("SELECT AdAccountName, AdAccountSid FROM dbo.[User] WHERE UserId = @UserId", con))
+                        // The AD link lives in its own table: dbo.[User] carries an
+                        // INSTEAD OF UPDATE trigger that re-issues the update with an
+                        // explicit column list and silently drops AdAccountName/AdAccountSid.
+                        using (var cmd = new SqlCommand(
+                            @"SELECT l.AdAccountName, l.AdAccountSid
+                              FROM dbo.[User] u
+                              LEFT JOIN dbo.UserAdAccountLink l ON l.UserId = u.UserId
+                              WHERE u.UserId = @UserId", con))
                         {
                             cmd.Parameters.AddWithValue("@UserId", _user.UserId);
                             using (var reader = await cmd.ExecuteReaderAsync())
@@ -1384,7 +1396,7 @@ namespace Yakult.Inventory.App.Pages.Admin.AccountManagement
                     {
                         if (!string.IsNullOrWhiteSpace(_adAccountSid))
                         {
-                            const string linkedAccountSql = "SELECT COUNT(*) FROM dbo.[User] WHERE AdAccountSid = @Sid AND UserId <> @UserId";
+                            const string linkedAccountSql = "SELECT COUNT(*) FROM dbo.UserAdAccountLink WHERE AdAccountSid = @Sid AND UserId <> @UserId";
                             using (var cmd = new SqlCommand(linkedAccountSql, con))
                             {
                                 cmd.Parameters.AddWithValue("@Sid", _adAccountSid);
@@ -1428,14 +1440,15 @@ namespace Yakult.Inventory.App.Pages.Admin.AccountManagement
                             return;
                         }
 
-                        // Update user
+                        // Update user. The AD link is deliberately not part of this statement:
+                        // dbo.[User] carries an INSTEAD OF UPDATE trigger that re-issues the
+                        // update with an explicit column list and silently drops
+                        // AdAccountName/AdAccountSid, so it is written separately below.
                         const string sql = @"
                             UPDATE [User]
                             SET Name = @Username,
                                 EmailAddress = @Email,
                                 EmpId = @EmpId,
-                                AdAccountName = @AdAccountName,
-                                AdAccountSid = @AdAccountSid,
                                 IsActive = @IsActive,
                                 MustChangePassword = @MustChangePassword
                             WHERE UserId = @UserId";
@@ -1446,10 +1459,34 @@ namespace Yakult.Inventory.App.Pages.Admin.AccountManagement
                             cmd.Parameters.AddWithValue("@UserId", _user.UserId);
                             cmd.Parameters.AddWithValue("@Email", (object)email ?? DBNull.Value);
                             cmd.Parameters.AddWithValue("@EmpId", (object)empId ?? DBNull.Value);
-                            cmd.Parameters.AddWithValue("@AdAccountName", (object)(string.IsNullOrWhiteSpace(txtAdAccount.Text) ? null : txtAdAccount.Text.Trim()) ?? DBNull.Value);
-                            cmd.Parameters.AddWithValue("@AdAccountSid", (object)_adAccountSid ?? DBNull.Value);
                             cmd.Parameters.AddWithValue("@IsActive", chkIsActive.Checked);
                             cmd.Parameters.AddWithValue("@MustChangePassword", chkMustChangePassword.Checked);
+
+                            await cmd.ExecuteNonQueryAsync();
+                        }
+
+                        const string adLinkSql = @"
+                            IF @AdAccountSid IS NULL
+                                DELETE FROM dbo.UserAdAccountLink WHERE UserId = @UserId;
+                            ELSE
+                            BEGIN
+                                UPDATE dbo.UserAdAccountLink
+                                SET AdAccountName = @AdAccountName,
+                                    AdAccountSid  = @AdAccountSid,
+                                    ModifiedDate  = GETDATE()
+                                WHERE UserId = @UserId;
+
+                                IF @@ROWCOUNT = 0
+                                    INSERT INTO dbo.UserAdAccountLink (UserId, AdAccountName, AdAccountSid)
+                                    VALUES (@UserId, @AdAccountName, @AdAccountSid);
+                            END";
+
+                        using (var cmd = new SqlCommand(adLinkSql, con))
+                        {
+                            cmd.Parameters.AddWithValue("@UserId", _user.UserId);
+                            cmd.Parameters.AddWithValue("@AdAccountName",
+                                (object)(string.IsNullOrWhiteSpace(txtAdAccount.Text) ? null : txtAdAccount.Text.Trim()) ?? DBNull.Value);
+                            cmd.Parameters.AddWithValue("@AdAccountSid", (object)_adAccountSid ?? DBNull.Value);
 
                             await cmd.ExecuteNonQueryAsync();
                         }

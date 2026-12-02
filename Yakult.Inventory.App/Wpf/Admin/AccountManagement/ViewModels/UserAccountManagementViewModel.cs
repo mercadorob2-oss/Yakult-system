@@ -195,7 +195,20 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
                         System.Diagnostics.Debug.WriteLine("[Accounts] role-from-position sync failed: " + ex.Message);
                     }
 
-                    const string sql = @"
+                    // dbo.UserAdAccountLink may not exist yet on a database that predates
+                    // Migration_UserAdAccountLink_CreateTable.sql, so probe for it instead of
+                    // letting the whole list fail on an unresolved object name.
+                    bool hasAdLink;
+                    using (var chk = new SqlCommand(
+                        "SELECT CASE WHEN OBJECT_ID('dbo.UserAdAccountLink') IS NULL THEN 0 ELSE 1 END", con))
+                    {
+                        hasAdLink = Convert.ToInt32(await chk.ExecuteScalarAsync()) == 1;
+                    }
+
+                    string adJoin   = hasAdLink ? "LEFT JOIN dbo.UserAdAccountLink adl ON adl.UserId = u.UserId" : "";
+                    string adSelect = hasAdLink ? "adl.AdAccountName" : "CAST(NULL AS NVARCHAR(256))";
+
+                    string sql = $@"
                         SELECT
                             u.UserId,
                             u.Name AS Username,
@@ -213,9 +226,11 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
                                 INNER JOIN Role r ON ur.RoleId = r.RoleId
                                 WHERE ur.UserId = u.UserId AND r.IsActive = 1
                                 FOR XML PATH(''), TYPE
-                            ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS Roles
+                            ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS Roles,
+                            {adSelect} AS AdAccountName
                         FROM [User] u
                         LEFT JOIN Employee e ON u.EmpId = e.EmpId
+                        {adJoin}
                         ORDER BY u.Name";
 
                     using (var cmd = new SqlCommand(sql, con) { CommandTimeout = 120 })
@@ -235,7 +250,8 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
                                 EmpId              = reader.IsDBNull(7)  ? (int?)null : reader.GetInt32(7),
                                 EmployeeName       = reader.IsDBNull(8)  ? "" : reader.GetString(8),
                                 EmployeeNumber     = reader.IsDBNull(9)  ? "" : reader.GetString(9),
-                                Roles              = reader.IsDBNull(10) ? "" : reader.GetString(10)
+                                Roles              = reader.IsDBNull(10) ? "" : reader.GetString(10),
+                                AdAccountName      = reader.IsDBNull(11) ? "" : reader.GetString(11)
                             });
                         }
                     }
@@ -265,7 +281,8 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
                         (user.Username     ?? "").ToLowerInvariant().Contains(search) ||
                         (user.Email        ?? "").ToLowerInvariant().Contains(search) ||
                         (user.EmployeeName ?? "").ToLowerInvariant().Contains(search) ||
-                        (user.Roles        ?? "").ToLowerInvariant().Contains(search);
+                        (user.Roles        ?? "").ToLowerInvariant().Contains(search) ||
+                        (user.AdAccountName ?? "").ToLowerInvariant().Contains(search);
                     if (!matches) return false;
                 }
 
@@ -279,7 +296,7 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
             {
                 string col     = kv.Key;
                 var    allowed = kv.Value;
-                _filtered = _filtered.Where(u => allowed.Contains(GetUserColumnValue(u, col) ?? "")).ToList();
+                _filtered = _filtered.Where(u => allowed.Contains(GetUserFilterValue(u, col) ?? "")).ToList();
             }
 
             // "Newly Added" / "Oldest Added" order by creation (UserId is an identity, so it is
@@ -306,13 +323,26 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
         {
             switch (column)
             {
-                case "Username": return user.Username ?? "";
-                case "Email":    return user.Email ?? "";
-                case "Employee": return user.EmployeeName ?? "";
-                case "Roles":    return user.Roles ?? "";
-                case "Status":   return user.IsActive ? "Active" : "Inactive";
-                default:         return null;
+                case "Username":   return user.Username ?? "";
+                case "Email":      return user.Email ?? "";
+                case "Employee":   return user.EmployeeName ?? "";
+                case "Roles":      return user.Roles ?? "";
+                case "AD Account": return user.AdAccountDisplay;
+                case "Last Login": return user.LastLoginDisplay;
+                case "Status":     return user.StatusDisplay;
+                default:           return null;
             }
+        }
+
+        /// <summary>
+        /// Value used by the per-column filter, which differs from the sort value for
+        /// AD Account: filtering on the account name itself would produce one checkbox
+        /// per linked user, so it filters on link state instead.
+        /// </summary>
+        private static string GetUserFilterValue(LegacyUserAccountDto user, string column)
+        {
+            if (column == "AD Account") return user.IsAdLinked ? "Linked" : "Not linked";
+            return GetUserColumnValue(user, column);
         }
 
         public HashSet<string> GetColumnFilter(string column)
@@ -348,11 +378,12 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
             IEnumerable<string> values;
             switch (column)
             {
-                case "Username": values = _all.Select(u => u.Username ?? ""); break;
-                case "Email":    values = _all.Select(u => u.Email ?? ""); break;
-                case "Employee": values = _all.Select(u => u.EmployeeName ?? ""); break;
-                case "Roles":    values = _all.Select(u => u.Roles ?? ""); break;
-                case "Status":   values = _all.Select(u => u.IsActive ? "Active" : "Inactive"); break;
+                case "Username":   values = _all.Select(u => u.Username ?? ""); break;
+                case "Email":      values = _all.Select(u => u.Email ?? ""); break;
+                case "Employee":   values = _all.Select(u => u.EmployeeName ?? ""); break;
+                case "Roles":      values = _all.Select(u => u.Roles ?? ""); break;
+                case "AD Account": values = _all.Select(u => GetUserFilterValue(u, column)); break;
+                case "Status":     values = _all.Select(u => u.StatusDisplay); break;
                 default: return new List<string>();
             }
             return values.Where(v => !string.IsNullOrEmpty(v))
