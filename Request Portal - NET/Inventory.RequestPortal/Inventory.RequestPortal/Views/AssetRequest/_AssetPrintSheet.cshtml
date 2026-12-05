@@ -1,0 +1,125 @@
+@model Inventory.RequestPortal.Models.ViewModels.AssetPrintSheetModel
+@using Inventory.RequestPortal.Models.ViewModels
+@* The printed copy of an asset request. Used by Print (approved requests) and by Preview, the optional
+   panel beside the queue, which shows the same sheet before approval with empty signature slots. *@
+@{
+    var req = Model.Request;
+    bool preview = Model.Preview;
+    bool approved = req.Status == AssetRequestStatus.Approved;
+    var supSign = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "Supervisor");
+    var itSign = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "IT");
+    var manager = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "Manager");
+    var comptroller = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "Comptroller");
+
+    // Signature slots: the printed copy only lists steps that happened; the preview lists every step that is still to come.
+    var slots = new List<(string Key, string Label, AssetApprovalViewModel? Row)>();
+    if (preview ? req.SupervisorStepApplies : supSign != null) slots.Add(("supervisor", "Supervisor approval", supSign));
+    slots.Add(("it", "IT review", itSign));
+    if (preview ? !req.RequesterIsManager : manager != null) slots.Add(("manager", "Manager approval", manager));
+    slots.Add(("comptroller", "Comptroller approval", comptroller));
+    if (!preview) slots = slots.Where(s => s.Row != null).ToList();
+}
+<div class="sheet @(preview ? "is-preview" : "")">
+    @if (preview && !approved)
+    {
+        <div class="watermark">PREVIEW</div>
+    }
+    <h1>ASSET REQUEST</h1>
+    <div class="sub">@req.RequestNumber &middot; @(req.IsReplacement ? "Replacement" : "New item") &middot; @(preview ? req.StatusDisplay : "Approved")</div>
+    <hr class="rule" />
+
+    <table class="meta">
+        <tr><td>Requested by</td><td><strong>@req.RequesterName</strong>@(string.IsNullOrWhiteSpace(req.RequesterPosition) ? "" : ", " + req.RequesterPosition)</td></tr>
+        <tr><td>Department</td><td>@req.DepartmentName</td></tr>
+        <tr><td>Branch / Company</td><td>@req.BranchName, @req.CompanyName</td></tr>
+        <tr><td>Date requested</td><td>@req.CreatedDate.ToLocalTime().ToString("MMMM d, yyyy")</td></tr>
+        <tr><td>Date approved</td><td>@(req.CompletedDate.HasValue && approved ? req.CompletedDate.Value.ToLocalTime().ToString("MMMM d, yyyy") : "-")</td></tr>
+    </table>
+
+    <h2>Reason</h2>
+    <div style="white-space:pre-wrap; margin-bottom:12px;">@req.Justification</div>
+
+    <h2>Items</h2>
+    <table>
+        <thead>
+            <tr>
+                @if (req.IsReplacement) { <th>Asset being replaced</th> }
+                <th>@(approved || !preview ? "Approved item" : "Item")</th>
+                <th style="width:60px;">Qty</th>
+                <th style="width:110px;">Est. amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var i in req.Items)
+            {
+                <tr>
+                    @if (req.IsReplacement)
+                    {
+                        <td>
+                            @(i.ReplacesItemName ?? "Not in the asset register")
+                            @if (!string.IsNullOrWhiteSpace(i.ReplacesSerialNumber)) { <div>S/N @i.ReplacesSerialNumber</div> }
+                        </td>
+                    }
+                    <td>
+                        @(i.HasDecision ? i.DecidedDescription : i.RequestedDescription)
+                        @{ var itemModel = i.HasDecision ? i.DecidedModel : i.RequestedModel; }
+                        @if (!string.IsNullOrWhiteSpace(itemModel)) { <div>Model @itemModel</div> }
+                    </td>
+                    <td>@(i.DecidedQuantity ?? i.RequestedQuantity)</td>
+                    <td>@(i.DecidedAmount.HasValue ? i.DecidedAmount.Value.ToString("N2") : "-")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @foreach (var assessed in req.Assessments)
+    {
+        var forItem = req.Items.FirstOrDefault(x => x.AssetRequestItemId == assessed.AssetRequestItemId);
+        <h2>IT assessment@(req.Assessments.Count > 1 && forItem != null ? ": " + (forItem.ReplacesItemName ?? forItem.RequestedDescription) : "")</h2>
+        <table class="meta">
+            <tr><td>Recommendation</td><td>@assessed.Recommendation</td></tr>
+            @if (!string.IsNullOrWhiteSpace(assessed.ConditionName)) { <tr><td>Condition</td><td>@assessed.ConditionName</td></tr> }
+            <tr><td>Findings</td><td style="white-space:pre-wrap;">@assessed.Findings</td></tr>
+            <tr><td>Assessed by</td><td>@assessed.AssessedByName, @assessed.AssessedAt.ToLocalTime().ToString("MMMM d, yyyy")</td></tr>
+        </table>
+    }
+    <div class="sign-grid">
+        @foreach (var (key, label, p) in slots)
+        {
+            bool signed = p != null && p.Decision == "Approved";
+            bool rejected = p != null && p.Decision == "Rejected";
+            <div class="sign" data-slot="@key">
+                <div class="sig-box @(signed ? "" : "is-empty")">
+                    @if (signed && !string.IsNullOrEmpty(p!.SignatureData) && !p.SignatureData.StartsWith("data:application/pdf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <img src="@p.SignatureData" alt="Signature" />
+                    }
+                    else if (signed && !string.IsNullOrEmpty(p!.SignatureData))
+                    {
+                        <span style="font-size:.8rem; color:#5f6d7e;">Signed (PDF on file)</span>
+                    }
+                </div>
+                <div class="name @(signed || rejected ? "" : "is-pending")">@(signed ? p!.ApproverName : rejected ? "Rejected by " + p!.ApproverName : "Awaiting signature")</div>
+                <div class="role">
+                    @label
+                    @if (signed && !string.IsNullOrWhiteSpace(p!.SignerPosition)) { <span> &middot; @p.SignerPosition</span> }
+                </div>
+                @if (signed && !string.IsNullOrWhiteSpace(p!.ActedForName)) { <div class="role">For @p.ActedForName</div> }
+                <div class="role date">@(signed && p!.DecidedAt.HasValue ? p.DecidedAt.Value.ToLocalTime().ToString("MMMM d, yyyy") : "")</div>
+            </div>
+        }
+    </div>
+
+    @if (!req.SupervisorStepApplies && (req.Status != AssetRequestStatus.Rejected && req.Status != AssetRequestStatus.Cancelled))
+    {
+        <p class="foot" style="text-align:left;">No department Supervisor approval was needed: the requester holds an approver position, or the department has no approver.</p>
+    }
+    @if (req.RequesterIsManager)
+    {
+        <p class="foot" style="text-align:left;">The requester holds a Manager position, so no separate Manager approval is needed.</p>
+    }
+    <div class="foot">
+        @(preview ? "Preview" : "Printed") @DateTime.Now.ToString("MMMM d, yyyy h:mm tt") &middot; @req.RequestNumber
+        @if (preview && !approved) { <span> &middot; not an official copy until approved</span> }
+    </div>
+</div>

@@ -1,0 +1,22 @@
+@model Inventory.RequestPortal.Models.ViewModels.AssetRequestViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asset Request @Model.RequestNumber</title>
+    <link rel="stylesheet" href="~/css/asset-print.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="toolbar">
+        <a asp-action="Details" asp-route-id="@Model.AssetRequestId">Back</a>
+        <button type="button" class="primary" onclick="window.print()">Print</button>
+    </div>
+
+    @await Html.PartialAsync("_AssetPrintSheet", new AssetPrintSheetModel { Request = Model, Preview = false })
+</body>
+</html>

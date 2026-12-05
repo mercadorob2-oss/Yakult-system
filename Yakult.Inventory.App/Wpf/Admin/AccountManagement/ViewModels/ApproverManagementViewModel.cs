@@ -20,6 +20,7 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
         public string Branch         { get; set; }
         public string IsApprover     { get; set; }
         public string SystemRoles    { get; set; }
+        public string AdAccount      { get; set; }
         public bool   IsArchived     { get; set; }
         public int    EmpId          { get; set; }
         public bool   HasAccount     { get; set; }
@@ -197,7 +198,13 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
                             'No Account') AS SystemRoles,
                             CASE WHEN arc.ArchiveId IS NOT NULL THEN 1 ELSE 0 END AS IsArchived,
                             e.EmpId,
-                            CASE WHEN EXISTS (SELECT 1 FROM dbo.[User] ux WHERE ux.EmpId = e.EmpId) THEN 1 ELSE 0 END AS HasAccount
+                            CASE WHEN EXISTS (SELECT 1 FROM dbo.[User] ux WHERE ux.EmpId = e.EmpId) THEN 1 ELSE 0 END AS HasAccount,
+                            ISNULL((
+                                SELECT TOP 1 l.AdAccountName
+                                FROM dbo.[User] u3
+                                INNER JOIN dbo.UserAdAccountLink l ON l.UserId = u3.UserId
+                                WHERE u3.EmpId = e.EmpId
+                            ), '') AS AdAccount
                         FROM dbo.Employee e
                         LEFT JOIN dbo.Title        t   ON e.TitleId  = t.TitleId
                         LEFT JOIN dbo.Department   d   ON e.DeptId   = d.DeptId
@@ -230,6 +237,7 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
                                     IsArchived     = !reader.IsDBNull(9) && reader.GetInt32(9) == 1,
                                     EmpId          = reader.GetInt32(10),
                                     HasAccount     = reader.GetInt32(11) == 1,
+                                    AdAccount      = reader.IsDBNull(12) ? "" : reader.GetString(12),
                                 });
                             }
                         }
@@ -271,6 +279,7 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.ViewModels
                 case "Branch":         return r.Branch;
                 case "IsApprover":     return r.IsApprover;
                 case "SystemRoles":    return r.SystemRoles;
+                case "AdAccount":      return r.AdAccount;
                 default:               return null;
             }
         }

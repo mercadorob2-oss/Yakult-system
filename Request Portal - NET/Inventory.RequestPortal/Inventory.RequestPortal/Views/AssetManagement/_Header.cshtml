@@ -1,0 +1,14 @@
+@* Header and flash messages for the Asset Management pages. ViewData["Subtitle"] is the line under the title. *@
+<div class="portal-header d-flex align-items-center gap-3">
+    <button class="btn btn-link text-white p-0 lh-1" data-bs-toggle="offcanvas" data-bs-target="#navSidebar"
+            style="font-size:1.4rem; text-decoration:none;" title="Menu">
+        <i class="bi bi-list"></i>
+    </button>
+    <div>
+        <h1>Requester Portal</h1>
+        <p class="subtitle mb-0">@(ViewData["Subtitle"] ?? "Asset Management")</p>
+    </div>
+    <div class="ms-auto">
+        @await Html.PartialAsync("_NotificationBell")
+    </div>
+</div>

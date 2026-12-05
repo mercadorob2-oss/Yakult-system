@@ -1,0 +1,226 @@
+@model RequestFormsIndexViewModel
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Request Forms";
+    var success = TempData["RequestFormsSuccess"] as string;
+    var groups = RequestFormCatalog.Groups;
+    int formCount = RequestFormCatalog.FormCount;
+    var requests = Model.Requests;
+    int approved = requests.Count(r => r.Status == AssetRequestStatus.Approved);
+    string Group(string status) => AssetRequestStatus.IsOpen(status) ? "open" : status == AssetRequestStatus.Approved ? "approved" : "closed";
+    string IconPath(string icon) => icon switch
+    {
+        "swap" => "M4 8h13l-3-3M20 16H7l3 3",
+        "it" => "M4 6h16v10H4zM9 20h6M12 16v4",
+        _ => "M12 5v14M5 12h14"
+    };
+}
+<link rel="stylesheet" href="~/css/request-forms.css" asp-append-version="true" />
+
+<header class="faq-hero faq-hero--policy">
+    <div class="portal-container faq-hero__inner">
+        <div>
+            <span class="portal-eyebrow">Services</span>
+            <h1>Request Forms</h1>
+            <p>Submit a request to a Yakult department and follow it from approval to completion.</p>
+            @if (Model.Requester != null)
+            {
+                <form class="faq-search" role="search" onsubmit="return false;">
+                    <label class="sr-only" for="formSearch">Search request forms</label>
+                    <input id="formSearch" type="search" autocomplete="off" placeholder="Search request forms" />
+                    <button type="submit">Search</button>
+                </form>
+            }
+        </div>
+        @if (Model.Requester != null)
+        {
+            <aside class="faq-hero__summary" aria-label="Summary">
+                <span><strong>@formCount</strong>Forms</span>
+                <span><strong>@Model.OpenCount</strong>Open</span>
+                <span><strong>@approved</strong>Approved</span>
+            </aside>
+        }
+    </div>
+</header>
+
+<main class="faq-library">
+    <div class="portal-container">
+        @if (Model.IsDemoData)
+        {
+            <div class="demo-data-banner" role="status" style="margin:0 0 18px;">
+                <span class="dummy-data-badge">DUMMY DATA</span>
+                <div>
+                    <strong>Demo mode is on</strong>
+                    <p>The requests below are samples in every status, from waiting for IT to approved, rejected and cancelled. Open any of them, or try the forms: nothing is saved and nobody is notified.</p>
+                    <p style="margin-top:6px;">Preview the forms as:
+                        <a asp-action="Index" asp-route-demoAs="employee">Employee</a> &middot;
+                        <a asp-action="Index" asp-route-demoAs="ad">Network (AD) account</a>
+                        <small>(an AD account chooses company, department and branch)</small>
+                    </p>
+                </div>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(success))
+        {
+            <div class="rf-alert rf-alert--success" role="status">@success</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.NotLinkedMessage))
+        {
+            <div class="rf-alert rf-alert--info" role="alert">@Model.NotLinkedMessage</div>
+        }
+        else
+        {
+            @if (Model.Requester!.IsAdAccount)
+            {
+                <div class="rf-alert rf-alert--info" role="status">
+                    <span>
+                        You are signed in with your network account <strong>@Model.Requester.Name</strong>.
+                        Each form asks you to choose your company, department and branch so the request reaches the right Supervisor.
+                    </span>
+                </div>
+            }
+
+            <section class="rf-forms" aria-labelledby="formsHeading">
+                <div class="rf-section-title">
+                    <h2 id="formsHeading">Available forms</h2>
+                    <p id="formCount" role="status" aria-live="polite"></p>
+                </div>
+                <div class="rf-depts" id="formGrid">
+                    @foreach (var g in groups)
+                    {
+                        <article class="rf-dept" data-search-card>
+                            <header class="rf-dept__head">
+                                <span class="rf-form-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="@IconPath(g.Icon)" /></svg></span>
+                                <div>
+                                    <small>@g.Subtitle</small>
+                                    <h3>@g.Title</h3>
+                                </div>
+                                <span class="rf-dept__count">@g.Forms.Count forms</span>
+                            </header>
+                            <ul class="rf-dept__forms">
+                                @foreach (var f in g.Forms)
+                                {
+                                    <li>
+                                        <a class="rf-dept__form" asp-controller="@f.Controller" asp-action="@f.Action">
+                                            <span class="rf-dept__formicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="@IconPath(f.Icon)" /></svg></span>
+                                            <span class="rf-dept__formtext">
+                                                <strong>@f.Title</strong>
+                                                <span>@f.Summary</span>
+                                                <small>@f.Flow</small>
+                                            </span>
+                                            <span class="rf-dept__go">Open <span aria-hidden="true">&rarr;</span></span>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </article>
+                    }
+                </div>            </section>
+
+            <section id="my-requests" aria-labelledby="myHeading">
+                <div class="rf-section-title">
+                    <h2 id="myHeading">My requests</h2>
+                    <div class="rf-chips" role="group" aria-label="Filter my requests">
+                        <button type="button" class="rf-chip is-active" data-filter="all">All (@requests.Count)</button>
+                        <button type="button" class="rf-chip" data-filter="open">In progress (@Model.OpenCount)</button>
+                        <button type="button" class="rf-chip" data-filter="approved">Approved (@approved)</button>
+                        <button type="button" class="rf-chip" data-filter="closed">Closed (@(requests.Count - Model.OpenCount - approved))</button>
+                    </div>
+                </div>
+
+                @if (requests.Count > 0)
+                {
+                    <div class="rf-track">
+                        <label class="sr-only" for="requestSearch">Find a request</label>
+                        <input id="requestSearch" type="search" autocomplete="off" placeholder="Find a request by number, item or status, for example AR-01024" />
+                        <span class="rf-track__count" id="requestCount" role="status" aria-live="polite"></span>
+                    </div>
+                }
+
+                @if (requests.Count == 0)
+                {
+                    <div class="rf-empty"><strong>No requests yet</strong>Pick a form above and your request will appear here with its progress.</div>
+                }
+                else
+                {
+                    <div class="rf-requests" id="requestList">
+                        @foreach (var r in requests)
+                        {
+                            int step = AssetRequestStatus.ProgressStep(r.Status);
+                            <a class="rf-req rf-req--@AssetRequestStatus.Tone(r.Status)" data-group="@Group(r.Status)"
+                               asp-controller="AssetRequest" asp-action="Details" asp-route-id="@r.AssetRequestId">
+                                <div>
+                                    <div class="rf-req__top">
+                                        <span class="rf-req__number">@r.RequestNumber</span>
+                                        <span class="rf-type @(r.IsReplacement ? "rf-type--replace" : "")">@(r.IsReplacement ? "Replacement" : "New item")</span>
+                                        <span class="rf-pill rf-pill--@AssetRequestStatus.Tone(r.Status)">@AssetRequestStatus.Short(r.Status)</span>
+                                    </div>
+                                    <p class="rf-req__item">@r.ItemSummary</p>
+                                    <p class="rf-req__meta">Submitted @PortalDisplayTime.Format(r.CreatedDate)</p>
+                                </div>
+                                <span class="rf-req__go">View <span aria-hidden="true">&rarr;</span></span>
+                                <div class="rf-req__mini" aria-hidden="true">
+                                    @for (int i = 1; i <= 5; i++)
+                                    {
+                                        <i class="@((r.Status == AssetRequestStatus.Approved || i < step) ? "is-on" : (i == step ? "is-now" : ""))"></i>
+                                    }
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</main>
+
+@section Scripts {
+<script>
+    (function () {
+        var search = document.getElementById('formSearch');
+        var depts = Array.from(document.querySelectorAll('#formGrid .rf-dept'));
+        var count = document.getElementById('formCount');
+        if (search) search.addEventListener('input', function () {
+            var term = search.value.trim().toLowerCase(), shown = 0;
+            depts.forEach(function (d) {
+                var deptMatch = d.querySelector('.rf-dept__head').textContent.toLowerCase().includes(term);
+                var any = false;
+                d.querySelectorAll('.rf-dept__form').forEach(function (f) {
+                    var show = !term || deptMatch || f.textContent.toLowerCase().includes(term);
+                    f.parentElement.style.display = show ? '' : 'none';
+                    if (show) { any = true; shown++; }
+                });
+                d.style.display = any ? '' : 'none';
+            });
+            count.textContent = term ? shown + ' form' + (shown === 1 ? '' : 's') + ' found.' : '';
+        });
+
+        var chips = Array.from(document.querySelectorAll('.rf-chip'));
+        var rows = Array.from(document.querySelectorAll('#requestList .rf-req'));
+        var requestSearch = document.getElementById('requestSearch');
+        var requestCount = document.getElementById('requestCount');
+        var activeFilter = 'all';
+
+        function applyRequestFilters() {
+            var term = (requestSearch && requestSearch.value || '').trim().toLowerCase(), shown = 0;
+            rows.forEach(function (r) {
+                var show = (activeFilter === 'all' || r.dataset.group === activeFilter) && (!term || r.textContent.toLowerCase().includes(term));
+                r.style.display = show ? '' : 'none';
+                if (show) shown++;
+            });
+            if (requestCount) requestCount.textContent = (term || activeFilter !== 'all') ? shown + ' of ' + rows.length + ' shown' : '';
+        }
+
+        chips.forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                chips.forEach(function (c) { c.classList.toggle('is-active', c === chip); });
+                activeFilter = chip.dataset.filter;
+                applyRequestFilters();
+            });
+        });
+        if (requestSearch) requestSearch.addEventListener('input', applyRequestFilters);
+    })();
+</script>
+}

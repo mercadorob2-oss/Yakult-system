@@ -145,6 +145,7 @@ namespace Yakult.Inventory.App.WPF.Admin.AccountManagement.Views
                 case "Branch":         return "Branch";
                 case "Is Approver":    return "IsApprover";
                 case "System Role(s)": return "SystemRoles";
+                case "AD Account":     return "AdAccount";
                 default:               return null;
             }
         }

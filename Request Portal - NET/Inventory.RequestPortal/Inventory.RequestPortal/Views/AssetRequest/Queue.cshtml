@@ -1,0 +1,452 @@
+@model Inventory.RequestPortal.Models.ViewModels.AssetQueueViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    ViewData["Title"] = AssetRole.Display(Model.Role);
+    string roleLabel = AssetRole.Display(Model.Role);
+
+    var filterCompanies = Model.Pending.Select(x => x.CompanyName).Where(x => !string.IsNullOrEmpty(x)).Distinct().OrderBy(x => x).ToList();
+    var filterBranches  = Model.Pending.Select(x => x.BranchName).Where(x => !string.IsNullOrEmpty(x)).Distinct().OrderBy(x => x).ToList();
+    var filterDepts     = Model.Pending.Select(x => x.DepartmentName).Where(x => !string.IsNullOrEmpty(x)).Distinct().OrderBy(x => x).ToList();
+}
+<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+
+@await Html.PartialAsync("_MasterNav")
+
+<div class="portal-header d-flex align-items-center gap-3">
+    <button class="btn btn-link text-white p-0 lh-1" data-bs-toggle="offcanvas" data-bs-target="#navSidebar"
+            style="font-size:1.4rem; text-decoration:none;" title="Menu">
+        <i class="bi bi-list"></i>
+    </button>
+    <div>
+        <h1>Requester Portal</h1>
+        <p class="subtitle mb-0">Review and approve asset requests</p>
+    </div>
+    <div class="ms-auto d-flex align-items-center gap-2">
+        @await Html.PartialAsync("_NotificationBell")
+    </div>
+</div>
+
+<div class="content-padded" style="padding-top:.5rem;">
+    @await Html.PartialAsync("_AssetDemoBanner")
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-2" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-2" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (!Model.Pending.Any())
+    {
+        <div class="card shadow-sm">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-check-circle display-1 text-success mb-3 d-block"></i>
+                <p class="text-muted">No asset requests are waiting for @roleLabel.</p>
+                <button class="btn btn-outline-secondary btn-sm mt-1" onclick="window.location.reload()" title="Refresh">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+                <a asp-action="History" class="btn btn-outline-secondary btn-sm mt-1"><i class="bi bi-clock-history me-1"></i>History</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        @* ── Filter bar ── *@
+        <div class="queue-filter-bar">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-4">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" id="filterSearch" class="form-control border-start-0"
+                               placeholder="Search name, department, item..." oninput="applyFilters()" autocomplete="off">
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <input type="date" id="filterDateFrom" class="form-control form-control-sm" title="From date" onchange="applyFilters()">
+                </div>
+                <div class="col-6 col-md-2">
+                    <input type="date" id="filterDateTo" class="form-control form-control-sm" title="To date" onchange="applyFilters()">
+                </div>
+                <div class="col-sm-4 col-md-auto flex-md-grow-1">
+                    <div class="cs-wrap">
+                        <div class="cs-input-row">
+                            <input type="text" id="filterCompany" class="form-control form-control-sm" placeholder="Company" oninput="csFilter(this)" autocomplete="off">
+                            <button type="button" class="cs-arrow" onclick="csToggle('filterCompany')"><i class="bi bi-chevron-down"></i></button>
+                        </div>
+                        <ul class="cs-list" id="filterCompany-list">
+                            <li class="cs-clear" data-value="" onclick="csSelect('filterCompany', '')">All Companies</li>
+                            @foreach (var co in filterCompanies)
+                            {
+                                <li data-value="@co" onclick="csSelect('filterCompany', this.dataset.value)">@co</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-sm-4 col-md-auto flex-md-grow-1">
+                    <div class="cs-wrap">
+                        <div class="cs-input-row">
+                            <input type="text" id="filterBranch" class="form-control form-control-sm" placeholder="Branch" oninput="csFilter(this)" autocomplete="off">
+                            <button type="button" class="cs-arrow" onclick="csToggle('filterBranch')"><i class="bi bi-chevron-down"></i></button>
+                        </div>
+                        <ul class="cs-list" id="filterBranch-list">
+                            <li class="cs-clear" data-value="" onclick="csSelect('filterBranch', '')">All Branches</li>
+                            @foreach (var br in filterBranches)
+                            {
+                                <li data-value="@br" onclick="csSelect('filterBranch', this.dataset.value)">@br</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-sm-4 col-md-auto flex-md-grow-1">
+                    <div class="cs-wrap">
+                        <div class="cs-input-row">
+                            <input type="text" id="filterDept" class="form-control form-control-sm" placeholder="Department" oninput="csFilter(this)" autocomplete="off">
+                            <button type="button" class="cs-arrow" onclick="csToggle('filterDept')"><i class="bi bi-chevron-down"></i></button>
+                        </div>
+                        <ul class="cs-list" id="filterDept-list">
+                            <li class="cs-clear" data-value="" onclick="csSelect('filterDept', '')">All Departments</li>
+                            @foreach (var dp in filterDepts)
+                            {
+                                <li data-value="@dp" onclick="csSelect('filterDept', this.dataset.value)">@dp</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-sm btn-outline-secondary" onclick="clearFilters()" title="Clear all filters"><i class="bi bi-x-lg"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="split-pane shadow-sm">
+            @* ── Left: queue list ── *@
+            <div class="split-left">
+                <div class="px-3 py-2 border-bottom d-flex align-items-center justify-content-between" style="background:#fff;">
+                    <div>
+                        <span class="text-muted fw-bold" style="font-size:.78rem;">
+                            <i class="bi bi-shield-exclamation text-danger"></i>
+                            Pending &mdash; @roleLabel
+                        </span>
+                        <span class="badge bg-danger ms-1" id="queueCountBadge" style="font-size:.7rem;">@Model.Pending.Count</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <a asp-action="History" class="text-secondary" title="History" style="font-size:1rem; line-height:1;"><i class="bi bi-clock-history"></i></a>
+                        <button class="btn btn-link p-0 text-secondary" onclick="location.reload()" title="Refresh queue" style="font-size:1rem; line-height:1;">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="newItemsBanner" onclick="reloadQueueList()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> New requests arrived. Click to refresh the list.
+                </div>
+                @foreach (var a in Model.Pending)
+                {
+                    <div class="queue-item"
+                         data-id="@a.AssetRequestId"
+                         data-name="@(a.RequesterName?.ToLowerInvariant() ?? "")"
+                         data-dept="@(a.DepartmentName ?? "")"
+                         data-branch="@(a.BranchName ?? "")"
+                         data-company="@(a.CompanyName ?? "")"
+                         data-date="@a.CreatedDate.ToLocalTime().ToString("yyyy-MM-dd")"
+                         data-models="@((a.ItemSummary + " " + a.RequestNumber).ToLowerInvariant())"
+                         onclick="loadPanel(@a.AssetRequestId, this)">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="qi-name flex-grow-1">@a.RequesterName</div>
+                            <span class="status-dot" data-level="@(a.IsReplacement ? "Replacement" : "New")" title="@(a.IsReplacement ? "Replacement" : "New item")"></span>
+                        </div>
+                        <div class="qi-sub">@a.DepartmentName</div>
+                        <div class="qi-sub mt-1">@a.ItemSummary</div>
+                        <div class="qi-sub">@a.RequestNumber &middot; @(a.IsReplacement ? "Replacement" : "New item")</div>
+                        <div class="qi-sub">@a.CreatedDate.ToLocalTime().ToString("MM/dd/yyyy  h:mm tt")</div>
+                    </div>
+                }
+                <div id="emptyFilter"><i class="bi bi-funnel me-1"></i> No results match your filters.</div>
+            </div>
+
+            @* ── Right: detail panel ── *@
+            <div class="split-right" id="detailsPanel">
+                <div class="split-placeholder">
+                    <i class="bi bi-arrow-left-circle" style="font-size:2.5rem;"></i>
+                    <span style="font-size:.95rem;">Select a request to view details</span>
+                </div>
+            </div>
+
+            @* ── Optional print preview: collapsible, shows the printed copy beside the detail panel ── *@
+            <div class="split-preview" id="previewPane">
+                <div class="split-preview-head">
+                    <span><i class="bi bi-file-earmark-text me-1"></i> Print preview</span>
+                    <span class="d-flex align-items-center gap-1">
+                        <a id="previewOpenTab" class="btn btn-sm btn-link text-secondary p-1" href="#" target="_blank" rel="noopener"
+                           title="Open in a new tab to print or save as PDF"><i class="bi bi-box-arrow-up-right"></i></a>
+                        <button type="button" class="btn btn-sm btn-link text-secondary p-1" onclick="setPreview(false)" title="Collapse the preview">
+                            <i class="bi bi-chevron-double-right"></i>
+                        </button>
+                    </span>
+                </div>
+                <div class="split-preview-body">
+                    <div id="previewEmpty" class="split-placeholder" style="padding:1rem;">
+                        <i class="bi bi-file-earmark-text" style="font-size:2rem;"></i>
+                        <span style="font-size:.85rem;">Select a request to preview its printed copy</span>
+                    </div>
+                    <iframe id="previewFrame" title="Printed copy preview" hidden></iframe>
+                </div>
+            </div>
+            <button type="button" id="previewTab" class="preview-tab" onclick="setPreview(true)" title="Show a preview of the printed copy">
+                <i class="bi bi-file-earmark-text"></i><span>Preview</span>
+            </button>
+        </div>
+    }
+</div>
+
+<script>
+    var QUEUE_ROLE = '@Model.Role';
+    function isMobile() { return window.innerWidth < 768; }
+
+    // ── Custom searchable dropdowns ──
+    function csToggle(inputId) {
+        const list = document.getElementById(inputId + '-list');
+        const isOpen = list.classList.contains('open');
+        csCloseAll();
+        if (!isOpen) {
+            list.querySelectorAll('li').forEach(li => li.classList.remove('cs-hidden'));
+            list.classList.add('open');
+            document.getElementById(inputId).focus();
+        }
+    }
+    function csFilter(input) {
+        const val = input.value.toLowerCase();
+        const list = document.getElementById(input.id + '-list');
+        document.querySelectorAll('.cs-list.open').forEach(l => { if (l !== list) l.classList.remove('open'); });
+        list.querySelectorAll('li').forEach(li => {
+            if (li.classList.contains('cs-clear')) { li.classList.remove('cs-hidden'); return; }
+            li.classList.toggle('cs-hidden', val !== '' && !li.textContent.toLowerCase().includes(val));
+        });
+        list.classList.add('open');
+        applyFilters();
+    }
+    function csSelect(inputId, value) {
+        document.getElementById(inputId).value = value;
+        document.getElementById(inputId + '-list').classList.remove('open');
+        applyFilters();
+    }
+    function csCloseAll() { document.querySelectorAll('.cs-list.open').forEach(l => l.classList.remove('open')); }
+    document.addEventListener('click', e => { if (!e.target.closest('.cs-wrap')) csCloseAll(); });
+
+    // ── Filtering ──
+    function applyFilters() {
+        const search   = (document.getElementById('filterSearch')?.value ?? '').trim().toLowerCase();
+        const dateFrom = document.getElementById('filterDateFrom')?.value ?? '';
+        const dateTo   = document.getElementById('filterDateTo')?.value ?? '';
+        const company  = document.getElementById('filterCompany')?.value ?? '';
+        const branch   = document.getElementById('filterBranch')?.value ?? '';
+        const dept     = document.getElementById('filterDept')?.value ?? '';
+
+        let visible = 0;
+        document.querySelectorAll('.queue-item[data-id]').forEach(el => {
+            const eName = el.dataset.name ?? '', eDept = el.dataset.dept ?? '', eBranch = el.dataset.branch ?? '';
+            const eCo = el.dataset.company ?? '', eDate = el.dataset.date ?? '', eModels = el.dataset.models ?? '';
+
+            const show =
+                (!search || eName.includes(search) || eDept.toLowerCase().includes(search) || eModels.includes(search)) &&
+                (!dateFrom || eDate >= dateFrom) && (!dateTo || eDate <= dateTo) &&
+                (!company || eCo.toLowerCase().includes(company.toLowerCase())) &&
+                (!branch || eBranch.toLowerCase().includes(branch.toLowerCase())) &&
+                (!dept || eDept.toLowerCase().includes(dept.toLowerCase()));
+            el.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+
+        const emptyEl = document.getElementById('emptyFilter');
+        if (emptyEl) emptyEl.style.display = visible === 0 ? '' : 'none';
+        const badge = document.getElementById('queueCountBadge');
+        if (badge) badge.textContent = visible;
+    }
+    function clearFilters() {
+        ['filterSearch', 'filterDateFrom', 'filterDateTo', 'filterCompany', 'filterBranch', 'filterDept']
+            .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        document.querySelectorAll('.cs-list li').forEach(li => li.classList.remove('cs-hidden'));
+        applyFilters();
+    }
+
+    // ── Optional print preview (collapsed by default, remembered per browser) ──
+    let previewOpen = false;
+    try { previewOpen = localStorage.getItem('assetPreviewOpen') === '1'; } catch { }
+    let lastSig = null;
+
+    function previewUrl(embedded) {
+        return openId ? `/AssetRequest/Preview?id=${openId}${embedded ? '&embedded=1' : ''}` : null;
+    }
+    function refreshPreview(force) {
+        const pane = document.querySelector('.split-pane');
+        if (pane) pane.classList.toggle('preview-open', previewOpen);
+        if (!previewOpen) return;
+        const frame = document.getElementById('previewFrame'), empty = document.getElementById('previewEmpty');
+        if (!frame || !empty) return;   // an empty queue renders no preview pane
+        const url = previewUrl(true);
+        if (!url) { frame.hidden = true; empty.hidden = false; return; }
+        empty.hidden = true; frame.hidden = false;
+        if (force || frame.dataset.src !== url) { frame.dataset.src = url; frame.src = url; }
+        document.getElementById('previewOpenTab').href = previewUrl(false);
+    }
+    function setPreview(open) {
+        previewOpen = open;
+        try { localStorage.setItem('assetPreviewOpen', open ? '1' : '0'); } catch { }
+        refreshPreview(false);
+    }
+    // Sends the signature being drawn or uploaded to the preview (nothing is saved).
+    function sendSignatureToPreview() {
+        const frame = document.getElementById('previewFrame');
+        if (!previewOpen || !frame || frame.hidden || !frame.contentWindow) return;
+        frame.contentWindow.postMessage({
+            type: 'asset-signature', role: QUEUE_ROLE,
+            dataUrl: lastSig ? lastSig.dataUrl : null, name: lastSig ? lastSig.name : ''
+        }, location.origin);
+    }
+    window.addEventListener('asset-signature', e => { lastSig = e.detail; sendSignatureToPreview(); });
+    document.addEventListener('DOMContentLoaded', () => {
+        const frame = document.getElementById('previewFrame');
+        if (frame) frame.addEventListener('load', () => { if (lastSig) sendSignatureToPreview(); });
+        refreshPreview(false);
+    });
+
+    // ── Queue state ──
+    let openId = null;
+    let isExternallyCompleted = false;
+    let knownIds = new Set([...document.querySelectorAll('.queue-item[data-id]')].map(el => parseInt(el.dataset.id)));
+
+    function showList() {
+        const pane = document.querySelector('.split-pane');
+        if (pane) pane.classList.remove('detail-open');
+        document.querySelectorAll('.queue-item').forEach(i => i.classList.remove('active'));
+        openId = null;
+        isExternallyCompleted = false;
+        refreshPreview(false);
+    }
+
+    async function loadPanel(id, el) {
+        const mobile = isMobile();
+        const pane = document.querySelector('.split-pane');
+
+        document.querySelectorAll('.queue-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        openId = id;
+        isExternallyCompleted = false;
+        lastSig = null;
+        refreshPreview(true);
+
+        const panel = document.getElementById('detailsPanel');
+        panel.innerHTML = `
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;min-height:200px;gap:.75rem;color:#6c757d;">
+                <div class="spinner-border text-danger" role="status" style="width:2rem;height:2rem;"></div>
+                <span>Loading...</span>
+            </div>`;
+        if (mobile && pane) pane.classList.add('detail-open');
+
+        try {
+            const resp = await fetch(`/AssetRequest/DetailsPanel?id=${id}&role=${encodeURIComponent(QUEUE_ROLE)}`, { credentials: 'same-origin' });
+            if (!resp.ok) {
+                panel.innerHTML = '<div class="alert alert-danger m-3">Failed to load. Please try again.</div>';
+                return;
+            }
+            const html = await resp.text();
+            panel.innerHTML = mobile
+                ? `<button class="mobile-back-btn" onclick="showList()"><i class="bi bi-arrow-left"></i> Back</button>` + html
+                : html;
+
+            // Scripts inside an injected fragment do not run by themselves.
+            panel.querySelectorAll('script').forEach(old => {
+                const s = document.createElement('script');
+                s.textContent = old.textContent;
+                document.body.appendChild(s);
+                document.body.removeChild(s);
+            });
+        } catch {
+            panel.innerHTML = '<div class="alert alert-danger m-3">Network error. Please try again.</div>';
+        }
+    }
+
+    // ── Real-time polling ──
+    async function pollStatus() {
+        try {
+            const resp = await fetch(`/AssetRequest/PendingStatus?role=${encodeURIComponent(QUEUE_ROLE)}`, { credentials: 'same-origin' });
+            if (!resp.ok) return;
+            const fresh = await resp.json();
+            const freshIds = new Set(fresh.map(f => f.requestId));
+
+            document.querySelectorAll('.queue-item[data-id]').forEach(el => {
+                const id = parseInt(el.dataset.id);
+                if (freshIds.has(id)) return;
+                if (openId === id) {
+                    if (!isExternallyCompleted) { isExternallyCompleted = true; showExternalCompletionBanner(); }
+                } else {
+                    el.remove();
+                    knownIds.delete(id);
+                    updateQueueCount();
+                }
+            });
+
+            const newOnes = fresh.filter(f => !knownIds.has(f.requestId));
+            if (newOnes.length > 0) {
+                newOnes.forEach(f => knownIds.add(f.requestId));
+                document.getElementById('newItemsBanner').style.display = 'block';
+            }
+            applyFilters();
+        } catch { /* a network hiccup must not break the page */ }
+    }
+
+    function updateQueueCount() {
+        const badge = document.getElementById('queueCountBadge');
+        if (badge) badge.textContent = document.querySelectorAll('.queue-item[data-id]').length;
+    }
+
+    function showExternalCompletionBanner() {
+        const panel = document.getElementById('detailsPanel');
+        if (!panel || panel.querySelector('#extCompletedBanner')) return;
+        const banner = document.createElement('div');
+        banner.id = 'extCompletedBanner';
+        banner.className = 'alert alert-warning d-flex align-items-center gap-2 mb-0 rounded-0 border-start-0 border-end-0 border-top-0';
+        banner.style.cssText = 'border-radius:0!important;margin:-1.25rem -1.5rem 1.25rem;padding:.75rem 1.5rem;';
+        banner.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-warning"></i>'
+            + '<span class="fw-semibold">This request has already been processed by someone else.</span>';
+        panel.prepend(banner);
+        panel.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(btn => {
+            btn.disabled = true;
+            btn.title = 'Already processed';
+        });
+    }
+
+    async function reloadQueueList() {
+        try {
+            const resp = await fetch(window.location.href, { credentials: 'same-origin' });
+            const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+            const freshLeft = doc.querySelector('.split-left');
+            const curLeft = document.querySelector('.split-left');
+            if (freshLeft && curLeft) {
+                curLeft.innerHTML = freshLeft.innerHTML;
+                if (openId) {
+                    const activeEl = curLeft.querySelector(`.queue-item[data-id="${openId}"]`);
+                    if (activeEl) activeEl.classList.add('active');
+                }
+                knownIds = new Set([...curLeft.querySelectorAll('.queue-item[data-id]')].map(el => parseInt(el.dataset.id)));
+                applyFilters();
+            }
+        } catch { /* ignore */ }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        setInterval(pollStatus, 10000);
+        const preselect = @(ViewBag.SelectedId != null ? ((int)ViewBag.SelectedId).ToString() : "null");
+        if (preselect) {
+            const el = document.querySelector(`.queue-item[data-id="${preselect}"]`);
+            if (el) loadPanel(preselect, el);
+        }
+    });
+</script>

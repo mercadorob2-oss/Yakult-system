@@ -1,0 +1,50 @@
+@{
+    bool inArea = ViewData["InArea"] is true;
+    string action = ViewData["CurrentAction"]?.ToString() ?? "";
+    string queue = ViewData["CurrentQueue"]?.ToString() ?? "";
+
+    string Cls(bool active) => active
+        ? "d-flex align-items-center gap-3 px-4 py-3 text-decoration-none fw-bold border-bottom"
+        : "d-flex align-items-center gap-3 px-4 py-3 text-decoration-none text-dark border-bottom";
+    string Sty(bool active) => active
+        ? "color:var(--yakult-blue-hover); background:var(--yakult-blue-light); border-left:4px solid var(--yakult-blue);"
+        : "border-left:4px solid transparent;";
+}
+<li>
+    <a class="@Cls(inArea && action == "Index")" style="@Sty(inArea && action == "Index")"
+       asp-controller="AssetManagement" asp-action="Index">
+        <i class="bi bi-box-seam fs-5"></i>
+        <span>Asset Management</span>
+    </a>
+</li>
+@if (inArea)
+{
+    <li>
+        <a class="@Cls(action == "Queue" && queue == "receive")" style="@Sty(action == "Queue" && queue == "receive")"
+           asp-controller="AssetManagement" asp-action="Queue" asp-route-queue="receive">
+            <i class="bi bi-box-arrow-in-down fs-5"></i>
+            <span>To Receive</span>
+        </a>
+    </li>
+    <li>
+        <a class="@Cls(action == "Queue" && queue == "issue")" style="@Sty(action == "Queue" && queue == "issue")"
+           asp-controller="AssetManagement" asp-action="Queue" asp-route-queue="issue">
+            <i class="bi bi-box-arrow-up fs-5"></i>
+            <span>To Issue</span>
+        </a>
+    </li>
+    <li>
+        <a class="@Cls(action == "Queue" && queue == "retrieve")" style="@Sty(action == "Queue" && queue == "retrieve")"
+           asp-controller="AssetManagement" asp-action="Queue" asp-route-queue="retrieve">
+            <i class="bi bi-arrow-return-left fs-5"></i>
+            <span>To Retrieve</span>
+        </a>
+    </li>
+    <li>
+        <a class="@Cls(action == "History")" style="@Sty(action == "History")"
+           asp-controller="AssetManagement" asp-action="History">
+            <i class="bi bi-clock-history fs-5"></i>
+            <span>Asset Management History</span>
+        </a>
+    </li>
+}

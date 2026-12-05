@@ -267,7 +267,7 @@ namespace Yakult.Inventory.App.Forms.Admin
             _accountMgmtPanel = new Panel
             {
                 // Account Management (user accounts) is Super Admin only, so one less button otherwise.
-                Height = (CanOpenUserAccountManagement ? 7 : 6) * 50,
+                Height = (CanOpenUserAccountManagement ? 8 : 7) * 50,
                 Dock = DockStyle.Top,
                 BackColor = Color.FromArgb(250, 250, 250),
                 Visible = false
@@ -275,6 +275,7 @@ namespace Yakult.Inventory.App.Forms.Admin
             // Reverse order — last added appears at top visually
             AddSubMenuButton(_accountMgmtPanel, "User Positions", (s, e) => { ShowUserPositionsPage(); ToggleMenu(); });
             AddSubMenuButton(_accountMgmtPanel, "User Activity", (s, e) => { ShowUserActivityPage(); ToggleMenu(); });
+            AddSubMenuButton(_accountMgmtPanel, "Asset Approvers", (s, e) => { ShowAssetApproversPage(); ToggleMenu(); });
             AddSubMenuButton(_accountMgmtPanel, "Approver Management", (s, e) => { ShowAccountPermissionsPage(); ToggleMenu(); });
             AddSubMenuButton(_accountMgmtPanel, "Department Request History", (s, e) => { ShowDepartmentRequestHistoryPage(); ToggleMenu(); });
             AddSubMenuButton(_accountMgmtPanel, "Department Accounts", (s, e) => { ShowDepartmentAccountsPage(); ToggleMenu(); });
@@ -555,6 +556,15 @@ namespace Yakult.Inventory.App.Forms.Admin
         private void ShowAccountPermissionsPage()
         {
             ShowPage(new ApproverManagementWpfHost());
+        }
+
+        /// <summary>
+        /// Comptroller and delegates for asset requests (dbo.AssetApprover). Editing is limited to
+        /// Super Admin and Developer accounts inside the page itself.
+        /// </summary>
+        private void ShowAssetApproversPage()
+        {
+            ShowPage(new AssetApproversWpfHost());
         }
 
         private void ShowUserActivityPage()

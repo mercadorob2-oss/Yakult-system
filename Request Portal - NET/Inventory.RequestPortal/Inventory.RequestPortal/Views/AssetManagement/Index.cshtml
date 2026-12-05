@@ -1,0 +1,63 @@
+@model AssetManagementIndexViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    ViewData["Title"] = "Asset Management";
+    ViewData["Subtitle"] = "Receive, issue and take back assets";
+}
+<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+
+@await Html.PartialAsync("_MasterNav")
+@await Html.PartialAsync("_Header")
+
+<div class="content-padded" style="padding-top:1rem;">
+    @await Html.PartialAsync("_Alerts")
+
+    <h6 class="text-muted mb-3">When the Comptroller signs an asset request, it comes here. IT receives the units, issues them to the requester or the department, and takes back an asset that was replaced.</h6>
+
+    @if (!Model.Ready)
+    {
+        <div class="alert alert-warning">
+            Asset Management is not set up in this database yet. Ask the database administrator to run
+            <code>Migration_AssetFulfillment_CreateTables.sql</code>, then reload this page.
+        </div>
+    }
+
+    <div class="module-grid">
+        <a asp-action="Queue" asp-route-queue="receive" class="module-card">
+            <div class="accent-bar" style="background:#f59e0b;"></div>
+            <div class="card-inner">
+                <div class="watermark"><i class="bi bi-box-arrow-in-down"></i></div>
+                <p class="card-title">To Receive <span class="badge rounded-pill @(Model.Counts.ToReceive > 0 ? "bg-danger" : "bg-secondary")">@Model.Counts.ToReceive</span></p>
+                <p class="card-desc">Approved requests waiting for their units to arrive. Record the serial numbers as they come in.</p>
+                <span class="card-action" style="color:#b45309;">Open Queue &rarr;</span>
+            </div>
+        </a>
+        <a asp-action="Queue" asp-route-queue="issue" class="module-card">
+            <div class="accent-bar" style="background:#3aa0e0;"></div>
+            <div class="card-inner">
+                <div class="watermark"><i class="bi bi-box-arrow-up"></i></div>
+                <p class="card-title">To Issue <span class="badge rounded-pill @(Model.Counts.ToIssue > 0 ? "bg-danger" : "bg-secondary")">@Model.Counts.ToIssue</span></p>
+                <p class="card-desc">Everything has arrived. Hand it to the requester or the department and get the receiver's signature.</p>
+                <span class="card-action" style="color:#2c86bf;">Open Queue &rarr;</span>
+            </div>
+        </a>
+        <a asp-action="Queue" asp-route-queue="retrieve" class="module-card">
+            <div class="accent-bar" style="background:#7c3aed;"></div>
+            <div class="card-inner">
+                <div class="watermark"><i class="bi bi-arrow-return-left"></i></div>
+                <p class="card-title">To Retrieve <span class="badge rounded-pill @(Model.Counts.ToRetrieve > 0 ? "bg-danger" : "bg-secondary")">@Model.Counts.ToRetrieve</span></p>
+                <p class="card-desc">Replacements that are issued. Take back the old asset and keep, dispose of or sell it.</p>
+                <span class="card-action" style="color:#6d28d9;">Open Queue &rarr;</span>
+            </div>
+        </a>
+        <a asp-action="History" class="module-card">
+            <div class="accent-bar" style="background:#2e7d32;"></div>
+            <div class="card-inner">
+                <div class="watermark"><i class="bi bi-clock-history"></i></div>
+                <p class="card-title">History <span class="badge rounded-pill bg-secondary">@Model.Counts.Completed</span></p>
+                <p class="card-desc">Completed requests, searchable by serial number.</p>
+                <span class="card-action" style="color:#2e7d32;">View History &rarr;</span>
+            </div>
+        </a>
+    </div>
+</div>

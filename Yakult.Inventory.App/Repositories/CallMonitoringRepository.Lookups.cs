@@ -702,7 +702,7 @@ ORDER BY e.Name;";
                     sql,
                     new { DeptName = itDepartmentName, RoleNames = allowedRoles })).ToList();
 
-                foreach (var row in rows.Where(x => !x.HasStoredEligibilitySettings && x.CanBeAssigned))
+                foreach (var row in rows.Where(x => !x.HasStoredEligibilitySettings && x.HasActiveAccount))
                 {
                     row.IsAssignmentEligible = true;
                     row.IsEscalationEligible = true;
@@ -734,8 +734,14 @@ ORDER BY e.Name;";
             {
                 get
                 {
-                    var hasAllowedAccess = HasAllowedRole || CallAssignmentEligibilityItem.MatchesAllowedPosition(Position);
-                    return HasStoredEligibilitySettings ? StoredIsAssignmentEligible == true : hasAllowedAccess;
+                    // The query already restricts rows to the resolved IT department
+                    // and to employees with an active account. Department membership
+                    // is therefore the baseline: everyone in IT can be assigned unless
+                    // an explicit opt-out was saved in CallAssignmentEligibility.
+                    // Job-title/role heuristics must NOT decide this, otherwise
+                    // secretaries with a "Tech Support" role appear while the IT
+                    // Assistant Manager is excluded.
+                    return HasStoredEligibilitySettings ? StoredIsAssignmentEligible == true : true;
                 }
             }
 

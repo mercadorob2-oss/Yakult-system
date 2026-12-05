@@ -1,4 +1,5 @@
 using Inventory.RequestPortal.Repositories;
+using Microsoft.AspNetCore.Authentication.Negotiate;
 using Inventory.RequestPortal.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Data.SqlClient;
@@ -50,6 +51,22 @@ builder.Services.AddControllersWithViews();
 
 // Add HttpContextAccessor for session access in services
 builder.Services.AddHttpContextAccessor();
+
+// Sign in with the Windows (Active Directory) account. The portal still uses its own session for everything else:
+// Negotiate is only asked, explicitly, from /Account/WindowsLogin, which maps the account to a portal user through
+// dbo.UserAdAccountLink (the same link the Systems Portal and Account Management use). Off unless
+// WindowsAuthentication:Enabled is true. Negotiate must not run on every request, so a do-nothing scheme is the default
+// and the sign-in action asks for Negotiate explicitly. When the feature is off, no authentication scheme is registered
+// at all, so the portal behaves exactly as it did before (the Negotiate handler can refuse requests on a host that does
+// not support it, and that must never be able to affect the cartridge flow).
+if (builder.Configuration.GetValue<bool>("WindowsAuthentication:Enabled"))
+{
+    builder.Services.AddAuthentication(SessionOnlyAuthenticationHandler.SchemeName)
+        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, SessionOnlyAuthenticationHandler>(SessionOnlyAuthenticationHandler.SchemeName, _ => { })
+        .AddNegotiate();
+    builder.Services.Configure<Microsoft.AspNetCore.Builder.IISServerOptions>(options => options.AutomaticAuthentication = false);
+}
+builder.Services.AddScoped<IWindowsIdentityReader, NegotiateIdentityReader>();
 
 // CORS — allow requests from the server IP; origins are read from config so
 // the value can be updated in appsettings.json without a code change.
@@ -104,6 +121,14 @@ builder.Services.AddScoped<ICartridgeApprovalWebRepository, CartridgeApprovalWeb
 builder.Services.AddScoped<ICartridgeAuthorizationWebRepository, CartridgeAuthorizationWebRepository>();
 builder.Services.AddScoped<ICartridgeEmailService, CartridgeEmailService>();
 builder.Services.AddScoped<ISendNotificationsRepository, SendNotificationsRepository>();
+
+// Asset requests (IT review, Manager and Comptroller approval). Separate from the cartridge flow.
+builder.Services.AddScoped<IAssetRequestWebRepository, AssetRequestWebRepository>();
+builder.Services.AddScoped<IAssetAccessService, AssetAccessService>();
+builder.Services.AddScoped<IAssetNotificationService, AssetNotificationService>();
+builder.Services.AddScoped<IAssetDemoService, AssetDemoService>();
+builder.Services.AddScoped<IAssetManagementRepository, AssetManagementRepository>();
+builder.Services.AddScoped<IAssetManagementGate, AssetManagementGate>();
 
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();

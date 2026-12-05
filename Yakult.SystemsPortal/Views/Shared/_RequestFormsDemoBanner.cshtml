@@ -1,0 +1,12 @@
+@model string?
+@inject Yakult.SystemsPortal.Services.IDemoModeService Demo
+@if (Demo.IsEnabled(Context))
+{
+    <div class="demo-data-banner" role="status" style="margin:0 0 18px;">
+        <span class="dummy-data-badge">DUMMY DATA</span>
+        <div>
+            <strong>Demo mode is on</strong>
+            <p>@(Model ?? "Everything on this page is sample data. Nothing is saved and nobody is notified.")</p>
+        </div>
+    </div>
+}

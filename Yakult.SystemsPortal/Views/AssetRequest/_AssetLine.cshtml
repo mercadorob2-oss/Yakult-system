@@ -1,0 +1,23 @@
+@model AssetLineRow
+@* One asset of a replacement request, picked from the asset register. *@
+@{ bool hasPick = Model.Line.ReplacesItemId.HasValue && !string.IsNullOrWhiteSpace(Model.Label); }
+<div class="rf-line" data-line>
+    <div class="rf-line__head">
+        <strong class="rf-line__title" data-title>Asset @(Model.Index + 1)</strong>
+        <button type="button" class="rf-link-button" data-remove hidden>Remove</button>
+    </div>
+    <input type="hidden" data-f="ReplacesItemId" name="Items[@Model.Index].ReplacesItemId" value="@Model.Line.ReplacesItemId" />
+    <div class="rf-field" data-pickfield>
+        <label>Asset to replace <span class="rf-star">*</span></label>
+        <div class="rf-picked @(hasPick ? "is-visible" : "")" data-picked>
+            <span data-picked-label>@Model.Label</span>
+            <button type="button" class="rf-link-button" data-clear>Change</button>
+        </div>
+        <div class="rf-picker" data-picker style="@(hasPick ? "display:none;" : "")">
+            <input type="search" data-search autocomplete="off"
+                   placeholder="Type at least 2 characters, for example ThinkPad or a serial number" />
+            <div class="rf-picker-results" data-results hidden></div>
+        </div>
+        <span class="rf-hint">Assets assigned to you and your department are listed first.</span>
+    </div>
+</div>
