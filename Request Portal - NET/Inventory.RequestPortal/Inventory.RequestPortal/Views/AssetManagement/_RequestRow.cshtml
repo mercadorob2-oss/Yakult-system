@@ -1,0 +1,17 @@
+@model Inventory.RequestPortal.Models.ViewModels.FulfillmentRow
+@using Inventory.RequestPortal.Models.ViewModels
+@* One request in a queue or the history. *@
+<tr>
+    <td><a asp-action="Fulfill" asp-route-id="@Model.AssetRequestId" class="fw-bold text-decoration-none">@Model.RequestNumber</a></td>
+    <td><span class="badge @(Model.IsReplacement ? "bg-warning text-dark" : "bg-primary")">@(Model.IsReplacement ? "Replacement" : "New item")</span></td>
+    <td>@Model.RequesterName<div class="small text-muted">@Model.DepartmentName</div></td>
+    <td>@Model.ItemSummary</td>
+    <td class="small">
+        <div>Received @Model.ReceivedUnits / @Model.RequiredUnits</div>
+        <div>Issued @Model.IssuedUnits / @Model.RequiredUnits</div>
+        @if (Model.ReplaceLines > 0) { <div>Old assets back @Model.ReturnedLines / @Model.ReplaceLines</div> }
+    </td>
+    <td><span class="badge @FulfillmentStage.BadgeClass(Model.Stage)">@FulfillmentStage.Display(Model.Stage)</span></td>
+    <td class="small text-muted">@(Model.ApprovedDate.HasValue ? Model.ApprovedDate.Value.ToLocalTime().ToString("MMM d, yyyy") : "")</td>
+    <td class="text-end"><a asp-action="Fulfill" asp-route-id="@Model.AssetRequestId" class="btn btn-sm btn-outline-danger">Open</a></td>
+</tr>

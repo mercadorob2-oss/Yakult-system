@@ -1,0 +1,55 @@
+@model AssetManagementQueueViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    string title = Model.Queue switch { "issue" => "To Issue", "retrieve" => "To Retrieve", "all" => "All open", _ => "To Receive" };
+    ViewData["Title"] = "Asset Management: " + title;
+    ViewData["Subtitle"] = "Asset Management: " + title;
+    string Tab(string q) => Model.Queue == q ? "nav-link active" : "nav-link";
+}
+<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+
+@await Html.PartialAsync("_MasterNav")
+@await Html.PartialAsync("_Header")
+
+<div class="content-padded" style="padding-top:1rem;">
+    @await Html.PartialAsync("_Alerts")
+
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item"><a class="@Tab("receive")" asp-action="Queue" asp-route-queue="receive">To receive</a></li>
+        <li class="nav-item"><a class="@Tab("issue")" asp-action="Queue" asp-route-queue="issue">To issue</a></li>
+        <li class="nav-item"><a class="@Tab("retrieve")" asp-action="Queue" asp-route-queue="retrieve">To retrieve</a></li>
+        <li class="nav-item"><a class="@Tab("all")" asp-action="Queue" asp-route-queue="all">All open</a></li>
+    </ul>
+
+    @if (!Model.Ready)
+    {
+        <div class="alert alert-warning">
+            Asset Management is not set up in this database yet. Ask the database administrator to run
+            <code>Migration_AssetFulfillment_CreateTables.sql</code>.
+        </div>
+    }
+    else if (Model.Rows.Count == 0)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body text-center text-muted py-5">
+                <i class="bi bi-check-circle" style="font-size:2.2rem;"></i>
+                <p class="mb-0 mt-2">Nothing is waiting here.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 asset-history" style="font-size:0.9rem;">
+                    <thead>
+                        <tr><th>Request</th><th>Type</th><th>Requester</th><th>Items</th><th>Progress</th><th>Stage</th><th>Approved</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Rows) { @await Html.PartialAsync("_RequestRow", row) }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

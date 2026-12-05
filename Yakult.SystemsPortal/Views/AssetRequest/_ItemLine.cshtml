@@ -1,0 +1,34 @@
+@model AssetLineRow
+@* One item of a new-item request. JavaScript renumbers the names, ids and the title when rows are added or removed. *@
+<div class="rf-line" data-line>
+    <div class="rf-line__head">
+        <strong class="rf-line__title" data-title>Item @(Model.Index + 1)</strong>
+        <button type="button" class="rf-link-button" data-remove hidden>Remove</button>
+    </div>
+    <div class="rf-field">
+        <label>Item <span class="rf-star">*</span></label>
+        <input type="text" data-f="Description" name="Items[@Model.Index].Description" maxlength="400"
+               value="@Model.Line.Description" placeholder="For example: a desktop computer for a new accounting staff member" />
+    </div>
+    <div class="rf-pair">
+        <div class="rf-field">
+            <label>Category <span class="rf-opt">(optional)</span></label>
+            <select data-f="CategoryId" name="Items[@Model.Index].CategoryId">
+                <option value="">Not sure / not listed</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.CategoryId" selected="@(Model.Line.CategoryId == c.CategoryId)">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div class="rf-field">
+            <label>Quantity <span class="rf-star">*</span></label>
+            <input type="number" data-f="Quantity" name="Items[@Model.Index].Quantity" min="1" max="100" value="@(Model.Line.Quantity < 1 ? 1 : Model.Line.Quantity)" />
+        </div>
+    </div>
+    <div class="rf-field">
+        <label>Preferred model <span class="rf-opt">(optional)</span></label>
+        <input type="text" data-f="Model" name="Items[@Model.Index].Model" maxlength="500" value="@Model.Line.Model"
+               placeholder="Only if you have one in mind. IT makes the final choice." />
+    </div>
+</div>

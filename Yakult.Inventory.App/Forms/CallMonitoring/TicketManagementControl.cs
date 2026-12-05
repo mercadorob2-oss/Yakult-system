@@ -2755,38 +2755,7 @@ this.cboCompany.SelectedIndexChanged += async (_, __) =>
 
         private static string GuessItDepartmentName(IEnumerable<LookupItem> departments)
         {
-            if (departments == null)
-                return null;
-
-            LookupItem best = null;
-            var bestScore = -1;
-
-            foreach (var d in departments.Where(x => x != null && !string.IsNullOrWhiteSpace(x.Name)))
-            {
-                var name = (d.Name ?? string.Empty).Trim();
-                if (name.Length == 0)
-                    continue;
-
-                var upper = name.ToUpperInvariant();
-
-                var score = 0;
-                if (upper == "IT") score = 100;
-                else if (upper == "I.T.") score = 95;
-                else if (upper == "IT DEPARTMENT") score = 90;
-                else if (upper.Contains("INFORMATION") && upper.Contains("TECH")) score = 85;
-                else if (upper.StartsWith("IT")) score = 80;
-                else if (upper.Contains(" I.T.")) score = 70;
-                else if (upper.Contains(" IT ")) score = 60;
-                else if (upper.EndsWith(" IT")) score = 55;
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = d;
-                }
-            }
-
-            return bestScore > 0 ? (best?.Name ?? string.Empty).Trim() : null;
+            return ItDepartmentResolver.Resolve(departments);
         }
 
         // --- EVENT HANDLERS ---

@@ -1,0 +1,66 @@
+@model AssetRequestFormViewModel
+
+<div class="rf-overlay" id="rfReview" hidden role="dialog" aria-modal="true" aria-labelledby="rfReviewTitle">
+    <div class="rf-dialog" role="document">
+        <button type="button" class="rf-dialog__close" id="rfReviewClose" aria-label="Close">&times;</button>
+
+        @* ───── Step 1: review ───── *@
+        <section id="rfReviewPanel">
+            <div class="rf-dialog__mark" aria-hidden="true">1</div>
+            <span class="portal-eyebrow">Review before submitting</span>
+            <h2 id="rfReviewTitle">Confirm your request</h2>
+            <p>Nothing has been sent yet. Check the details below, then confirm to submit.</p>
+            <dl class="rf-review" id="rfReviewList"></dl>
+
+            @if (Model.HasPriorSubmission)
+            {
+                <div class="rf-repeat" role="alert">
+                    <strong>You already submitted a request in this session.</strong>
+                    <span>
+                        @if (!string.IsNullOrWhiteSpace(Model.PriorRequestNumber)) { <text>Your previous request is <b>@Model.PriorRequestNumber</b>. </text> }
+                        Only continue if this is a separate request.
+                    </span>
+                    <label class="rf-repeat__check">
+                        <input type="checkbox" id="rfRepeatConfirm" />
+                        <span>I understand. This is a separate request.</span>
+                    </label>
+                </div>
+            }
+
+            <p class="rf-alert rf-alert--error" id="rfReviewError" role="alert" hidden style="margin-top:16px;"></p>
+            <div class="rf-next">Your department Supervisor approves your request first, then IT reviews it. A Manager and the Comptroller then approve it with their signatures. You can follow every step under <strong>My requests</strong>.</div>
+            <div class="rf-dialog__actions">
+                <button type="button" class="portal-button portal-button--outline" id="rfReviewEdit">Back to edit</button>
+                <button type="button" class="portal-button" id="rfReviewConfirm">Confirm &amp; submit <span aria-hidden="true">&rarr;</span></button>
+            </div>
+        </section>
+
+        @* ───── Step 2: submitted ───── *@
+        <section id="rfSuccessPanel" hidden aria-labelledby="rfSuccessTitle">
+            <div class="rf-dialog__mark rf-dialog__mark--ok" aria-hidden="true">&#10003;</div>
+            <span class="portal-eyebrow">Request submitted</span>
+            <h2 id="rfSuccessTitle">Your request is in</h2>
+            <p>Your department Supervisor approves it first (this step is skipped if it does not apply to you), then IT, a Manager and the Comptroller. Keep the request number to follow its progress.</p>
+
+            <div class="rf-success-code">
+                <div><span>Request number</span><strong id="rfSuccessNumber"></strong></div>
+                <button type="button" class="portal-button portal-button--outline" id="rfCopyNumber">Copy</button>
+            </div>
+            <p class="rf-copy-status" id="rfCopyStatus" role="status" aria-live="polite"></p>
+
+            <dl class="rf-review rf-review--compact">
+                <div><dt>Type</dt><dd id="rfSuccessType"></dd></div>
+                <div><dt>Status</dt><dd id="rfSuccessStatus"></dd></div>
+                <div class="is-wide"><dt>Item</dt><dd id="rfSuccessSummary"></dd></div>
+                <div><dt>Submitted</dt><dd id="rfSuccessAt"></dd></div>
+            </dl>
+            <p class="rf-notify" id="rfSuccessNotify"></p>
+
+            <div class="rf-dialog__actions">
+                <a class="portal-button" id="rfTrackLink" href="#">Track this request <span aria-hidden="true">&rarr;</span></a>
+                <a class="portal-button portal-button--outline" id="rfAnotherLink" href="#">Submit another</a>
+                <a class="portal-button portal-button--outline" asp-controller="RequestForms" asp-action="Index">Back to Request Forms</a>
+            </div>
+        </section>
+    </div>
+</div>

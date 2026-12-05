@@ -459,6 +459,7 @@
     <Compile Include="Helpers\ForeignKeyErrorHelper.cs" />
     <Compile Include="Helpers\InvoiceReportPdfGenerator.cs" />
     <Compile Include="Helpers\InvoiceSheetRdlHelper.cs" />
+    <Compile Include="Helpers\ItDepartmentResolver.cs" />
     <Compile Include="Helpers\ModernUiHelper.cs" />
     <Compile Include="Helpers\ModalMinimizeGuard.cs" />
     <Compile Include="Helpers\ReceiptSetPdfGenerator.cs" />
@@ -536,6 +537,9 @@
     </Compile>
     <Compile Include="Wpf\Admin\AccountManagement\Views\ApproverManagementView.xaml.cs">
       <DependentUpon>ApproverManagementView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Wpf\Admin\AccountManagement\Views\AssetApproversView.xaml.cs">
+      <DependentUpon>AssetApproversView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Wpf\Admin\UserPositions\Views\UserPositionsView.xaml.cs">
       <DependentUpon>UserPositionsView.xaml</DependentUpon>
@@ -1254,6 +1258,9 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Forms\Admin\AccountManagement\ApproverManagementWpfHost.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\AccountManagement\AssetApproversWpfHost.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Forms\Admin\AccountManagement\DepartmentAccountsWpfHost.cs">
@@ -2022,6 +2029,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Wpf\Admin\AccountManagement\Views\ApproverManagementView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Wpf\Admin\AccountManagement\Views\AssetApproversView.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

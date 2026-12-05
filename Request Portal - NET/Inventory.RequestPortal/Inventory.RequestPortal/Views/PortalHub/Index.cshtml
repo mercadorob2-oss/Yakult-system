@@ -292,6 +292,12 @@
                 </a>
             }
 
+            @* Asset Requests: shown only to IT, Managers and the Comptroller (the component renders nothing otherwise). *@
+            @await Component.InvokeAsync("AssetRequestNav", new { mode = "hubcard" })
+
+            @* Asset Management: shown only to the IT department, and only while AssetManagement:Enabled is on. *@
+            @await Component.InvokeAsync("AssetManagementNav", new { mode = "hubcard" })
+
         </div>
     </div>
 

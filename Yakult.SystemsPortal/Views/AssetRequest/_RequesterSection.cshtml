@@ -1,0 +1,64 @@
+@model AssetRequestFormViewModel
+@{
+    var org = (OrganizationInput)ViewData["Org"]!;
+    var requester = Model.Requester!;
+    string orgLabel = $"{requester.CompanyName ?? "-"} / {requester.DepartmentName ?? "-"} / {requester.BranchName ?? "-"}";
+}
+
+<div class="rf-section-heading">
+    <span aria-hidden="true">1</span>
+    <div>
+        <h2>Your details</h2>
+        <p>@(Model.ShowOrganizationPicker ? "We only know your name from your network account. Tell us where you work." : "Taken from your employee record.")</p>
+    </div>
+</div>
+
+@if (!Model.ShowOrganizationPicker)
+{
+    <div class="rf-who" id="rfWho" data-org-label="@orgLabel" data-name="@requester.Name">
+        <div><small>Requesting as</small><strong>@requester.Name</strong>@if (!string.IsNullOrWhiteSpace(requester.Position)) { <div class="rf-muted">@requester.Position</div> }</div>
+        <div><small>Company</small><strong>@(requester.CompanyName ?? "-")</strong></div>
+        <div><small>Department</small><strong>@(requester.DepartmentName ?? "-")</strong></div>
+        <div><small>Branch</small><strong>@(requester.BranchName ?? "-")</strong></div>
+    </div>
+}
+else
+{
+    <div class="rf-who" id="rfWho" data-name="@requester.Name">
+        <div><small>Requesting as</small><strong>@requester.Name</strong></div>
+        <div><small>Sign-in</small><strong>Network account</strong>@if (!string.IsNullOrWhiteSpace(requester.Email)) { <div class="rf-muted">@requester.Email</div> }</div>
+    </div>
+
+    <div class="rf-org" style="margin-top:14px;">
+        <div class="rf-field">
+            <label for="CompanyId">Company <span class="rf-star">*</span></label>
+            <select id="CompanyId" name="CompanyId" required>
+                <option value="">Select company</option>
+                @foreach (var c in Model.OrganizationOptions)
+                {
+                    <option value="@c.CompanyId" selected="@(org.CompanyId == c.CompanyId)">@c.CompanyName</option>
+                }
+            </select>
+        </div>
+        <div class="rf-field">
+            <label for="DepartmentId">Department <span class="rf-star">*</span></label>
+            <select id="DepartmentId" name="DepartmentId" required disabled>
+                <option value="">Select department</option>
+            </select>
+        </div>
+        <div class="rf-field">
+            <label for="BranchId">Branch <span class="rf-star">*</span></label>
+            <select id="BranchId" name="BranchId" required disabled>
+                <option value="">Select branch</option>
+            </select>
+        </div>
+        @if (Model.OrganizationOptions.Count == 0)
+        {
+            <p class="rf-org__note rf-error">Company choices are temporarily unavailable. Please contact IT Support.</p>
+        }
+        else
+        {
+            <p class="rf-org__note">Your request goes to the Manager of the department and branch you choose, so pick where you actually work.</p>
+        }
+    </div>
+}

@@ -1,0 +1,72 @@
+@model Inventory.RequestPortal.Models.ViewModels.AssetAccessInfo
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    bool inAsset = ViewData["InAssetArea"] is true;
+    string action = ViewData["CurrentAction"]?.ToString() ?? "";
+    string role = ViewData["CurrentRole"]?.ToString() ?? "";
+
+    string Cls(bool active) => active
+        ? "d-flex align-items-center gap-3 px-4 py-3 text-decoration-none fw-bold border-bottom"
+        : "d-flex align-items-center gap-3 px-4 py-3 text-decoration-none text-dark border-bottom";
+    string Sty(bool active) => active
+        ? "color:var(--yakult-blue-hover); background:var(--yakult-blue-light); border-left:4px solid var(--yakult-blue);"
+        : "border-left:4px solid transparent;";
+}
+
+<li>
+    <a class="@Cls(inAsset && action == "Index")" style="@Sty(inAsset && action == "Index")"
+       asp-controller="AssetRequest" asp-action="Index">
+        <i class="bi bi-pc-display fs-5"></i>
+        <span>Asset Requests</span>
+    </a>
+</li>
+@if (inAsset)
+{
+    @if (Model.CanUse(AssetRole.Supervisor))
+    {
+        <li>
+            <a class="@Cls(action == "Queue" && role == AssetRole.Supervisor)" style="@Sty(action == "Queue" && role == AssetRole.Supervisor)"
+               asp-controller="AssetRequest" asp-action="Queue" asp-route-role="@AssetRole.Supervisor">
+                <i class="bi bi-person-vcard fs-5"></i>
+                <span>Supervisor Approval</span>
+            </a>
+        </li>
+    }
+    @if (Model.CanUse(AssetRole.IT))
+    {
+        <li>
+            <a class="@Cls(action == "Queue" && role == AssetRole.IT)" style="@Sty(action == "Queue" && role == AssetRole.IT)"
+               asp-controller="AssetRequest" asp-action="Queue" asp-route-role="@AssetRole.IT">
+                <i class="bi bi-clipboard2-check fs-5"></i>
+                <span>IT Review</span>
+            </a>
+        </li>
+    }
+    @if (Model.CanUse(AssetRole.Manager))
+    {
+        <li>
+            <a class="@Cls(action == "Queue" && role == AssetRole.Manager)" style="@Sty(action == "Queue" && role == AssetRole.Manager)"
+               asp-controller="AssetRequest" asp-action="Queue" asp-route-role="@AssetRole.Manager">
+                <i class="bi bi-person-check fs-5"></i>
+                <span>Manager Approval</span>
+            </a>
+        </li>
+    }
+    @if (Model.CanUse(AssetRole.Comptroller))
+    {
+        <li>
+            <a class="@Cls(action == "Queue" && role == AssetRole.Comptroller)" style="@Sty(action == "Queue" && role == AssetRole.Comptroller)"
+               asp-controller="AssetRequest" asp-action="Queue" asp-route-role="@AssetRole.Comptroller">
+                <i class="bi bi-patch-check fs-5"></i>
+                <span>Comptroller Approval</span>
+            </a>
+        </li>
+    }
+    <li>
+        <a class="@Cls(action == "History")" style="@Sty(action == "History")"
+           asp-controller="AssetRequest" asp-action="History">
+            <i class="bi bi-clock-history fs-5"></i>
+            <span>Asset History</span>
+        </a>
+    </li>
+}

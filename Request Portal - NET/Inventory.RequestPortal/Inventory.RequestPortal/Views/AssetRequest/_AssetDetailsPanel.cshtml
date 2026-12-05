@@ -1,0 +1,180 @@
+@model Inventory.RequestPortal.Models.ViewModels.AssetRequestDetailsViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    var req = Model.Request;
+    bool isIt = Model.ActingRole == AssetRole.IT;
+    bool isApproval = Model.ActingRole == AssetRole.Supervisor || Model.ActingRole == AssetRole.Manager || Model.ActingRole == AssetRole.Comptroller;
+    string nextStepText = req.RequesterIsManager ? "Comptroller approval" : "Manager approval";
+}
+<div class="asset-panel">
+    @await Html.PartialAsync("_AssetRequestSummary", req)
+
+@if (!Model.CanAct && !string.IsNullOrWhiteSpace(Model.CannotActReason))
+{
+    <div class="alert alert-info">@Model.CannotActReason</div>
+}
+
+@* ───────────── IT review form ───────────── *@
+@if (Model.CanAct && isIt)
+{
+    <form asp-action="SaveItDecision" method="post" id="itForm">
+        <input type="hidden" name="AssetRequestId" value="@req.AssetRequestId" />
+
+        <div class="card shadow-sm mb-4" style="border:2px solid #3aa0e0;">
+            <div class="card-header bg-white fw-bold">IT review</div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    Confirm or change the item that will be procured. What the employee typed is only a suggestion.
+                    After you save, the request goes to <strong>@nextStepText</strong>.
+                </p>
+
+                @for (int idx = 0; idx < req.Items.Count; idx++)
+                {
+                    var i = req.Items[idx];
+                    <div class="border rounded p-3 mb-3">
+                        <input type="hidden" name="Items[@idx].AssetRequestItemId" value="@i.AssetRequestItemId" />
+                        <div class="small text-muted mb-2">
+                            @if (req.Items.Count > 1) { <strong class="text-body">@(req.IsReplacement ? "Asset" : "Item") @(idx + 1)</strong><span> &middot; </span> }
+                            Requested: <strong>@i.RequestedDescription</strong> x @i.RequestedQuantity
+                            @if (!string.IsNullOrWhiteSpace(i.RequestedModel)) { <span> (model @i.RequestedModel)</span> }
+                        </div>
+                        @if (i.ReplacesItemId.HasValue)
+                        {
+                            <div class="small mb-2">
+                                <span class="text-muted">Asset being replaced:</span> <strong>@i.ReplacesItemName</strong>
+                                @if (!string.IsNullOrWhiteSpace(i.ReplacesSerialNumber)) { <span class="text-muted"> S/N @i.ReplacesSerialNumber</span> }
+                                @if (!string.IsNullOrWhiteSpace(i.ReplacesModelNumber)) { <span class="text-muted"> Model @i.ReplacesModelNumber</span> }
+                            </div>
+                        }
+                        <div class="row g-2">
+                            <div class="col-md-5">
+                                <label class="form-label small mb-1">Item to procure</label>
+                                <input type="text" class="form-control" name="Items[@idx].DecidedDescription" maxlength="400" required
+                                       value="@(i.HasDecision ? i.DecidedDescription : i.RequestedDescription)" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1">Model</label>
+                                <input type="text" class="form-control" name="Items[@idx].DecidedModel" maxlength="500"
+                                       value="@(i.HasDecision ? i.DecidedModel : i.RequestedModel)" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small mb-1">Quantity</label>
+                                <input type="number" class="form-control" name="Items[@idx].DecidedQuantity" min="1" max="1000" required
+                                       value="@(i.DecidedQuantity ?? i.RequestedQuantity)" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small mb-1">Est. amount</label>
+                                <input type="number" step="0.01" min="0" class="form-control" name="Items[@idx].DecidedAmount"
+                                       value="@(i.DecidedAmount?.ToString("0.00"))" />
+                            </div>
+                        </div>
+                        @if (req.IsReplacement)
+                        {
+                            <div class="border-top mt-3 pt-3">
+                                <div class="fw-bold small mb-2">Assessment of @(req.Items.Count > 1 ? "this asset" : "the existing asset")</div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Current condition</label>
+                                        <select class="form-select" name="Items[@idx].ConditionId">
+                                            <option value="">Select...</option>
+                                            @foreach (var c in Model.Conditions)
+                                            {
+                                                <option value="@c.Id">@c.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Recommendation</label>
+                                        <select class="form-select" name="Items[@idx].Recommendation" required>
+                                            <option value="">Select...</option>
+                                            <option value="REPLACE">Replace</option>
+                                            <option value="REPAIR">Repair</option>
+                                            <option value="RETAIN">Retain (still usable)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label small mb-1">Findings</label>
+                                        <textarea class="form-control" name="Items[@idx].Findings" rows="3" maxlength="1000" required
+                                                  placeholder="What is wrong with the existing asset, and why it should be replaced."></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <hr />
+                <h6>Your e-signature</h6>
+                <div class="alert alert-warning py-2 small">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Sign the review before sending it. Without a signature the request stays with IT and does not go to <strong>@nextStepText</strong>.
+                    Once you send it, your signature is recorded and cannot be undone.
+                </div>
+                @if (!Model.ChainReady)
+                {
+                    <div class="alert alert-danger py-2 small">
+                        IT e-signatures are not switched on yet. Ask the database administrator to run
+                        <code>Migration_AssetRequest_AddSupervisorStep.sql</code>, then reload this page.
+                    </div>
+                }
+                @await Html.PartialAsync("_AssetSignaturePad", new AssetSignaturePadModel { FormId = "itForm", SignedByLabel = "Reviewed by:", ActionPhrase = "before sending the review", SignerFullName = Model.SignerFullName, SignerPosition = Model.SignerPosition, SignerCompany = Model.SignerCompany })
+
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-success px-4" style="font-weight:700;" @(Model.ChainReady ? "" : "disabled")>
+                        <i class="bi bi-send-check"></i> Save review and send for @nextStepText
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+@* ───────────── Manager / Comptroller approval ───────────── *@
+@if (Model.CanAct && isApproval)
+{
+    <div class="card shadow-sm mb-4" style="border:2px solid #d50032;">
+        <div class="card-header bg-white fw-bold">@AssetRole.Display(Model.ActingRole)</div>
+        <div class="card-body">
+            <div class="alert alert-warning py-2 small">
+                <i class="bi bi-exclamation-triangle"></i>
+                Once you sign, your approval is recorded and cannot be undone.
+            </div>
+
+            <form id="approveForm" asp-action="Approve" method="post">
+                <input type="hidden" name="AssetRequestId" value="@req.AssetRequestId" />
+                <input type="hidden" name="Role" value="@Model.ActingRole" />
+                @await Html.PartialAsync("_AssetSignaturePad", new AssetSignaturePadModel { FormId = "approveForm", SignedByLabel = "Approved by:", ActionPhrase = "before approving", SignerFullName = Model.SignerFullName, SignerPosition = Model.SignerPosition, SignerCompany = Model.SignerCompany })
+
+                <div class="mb-3">
+                    <label class="form-label small mb-1">Remarks (optional)</label>
+                    <textarea class="form-control" name="Remarks" rows="2" maxlength="500"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-success px-4" style="border-radius:10px; font-weight:700;">
+                    <i class="bi bi-check-circle-fill"></i> Sign &amp; Approve
+                </button>
+            </form>
+        </div>
+    </div>
+}
+
+@* ───────────── Reject (any acting role) ───────────── *@
+@if (Model.CanAct)
+{
+    <div class="card shadow-sm border-danger-subtle mb-4">
+        <div class="card-body">
+            <form asp-action="Reject" method="post" onsubmit="return confirm('Reject asset request @req.RequestNumber?');">
+                <input type="hidden" name="AssetRequestId" value="@req.AssetRequestId" />
+                <input type="hidden" name="Role" value="@Model.ActingRole" />
+                <label class="form-label small mb-1">
+                    <i class="bi bi-x-circle text-danger"></i> If this request should not go ahead, reject it with a reason.
+                </label>
+                <div class="d-flex gap-2 flex-wrap">
+                    <input type="text" class="form-control" style="max-width:560px;" name="Reason" maxlength="500" required placeholder="Reason for rejection" />
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-x-circle"></i> Reject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+</div>

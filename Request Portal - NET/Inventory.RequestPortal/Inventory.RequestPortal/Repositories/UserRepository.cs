@@ -433,6 +433,123 @@ namespace Inventory.RequestPortal.Repositories
         }
 
         /// <summary>
+        /// Sign in with a Windows (Active Directory) account. The account is matched by its security identifier in
+        /// dbo.UserAdAccountLink, which Account Management fills in with "Resolve and link". Shared department accounts
+        /// cannot be linked, and an inactive portal account is refused.
+        /// </summary>
+        public async Task<AuthResult?> AuthenticateWindowsAccountAsync(string securityIdentifier)
+        {
+            using var con = new SqlConnection(_connectionStringProvider.GetConnectionString());
+            await con.OpenAsync();
+
+            const string sql = @"
+                SELECT u.UserId, u.Name, ISNULL(u.EmailAddress, ''), ISNULL(u.IsDeveloper, 0),
+                       CASE
+                           WHEN u.IsDeveloper = 1 THEN 999
+                           WHEN al_override.LevelRank IS NOT NULL THEN al_override.LevelRank
+                           WHEN UPPER(LTRIM(RTRIM(ISNULL(e.Position, '')))) IN (
+                                    'MANAGER', 'ASST. MANAGER', 'JR. ASST. MANAGER', 'ACTING JR. ASST. MANAGER') THEN 4
+                           WHEN UPPER(LTRIM(RTRIM(ISNULL(e.Position, '')))) = 'SUPERVISOR' THEN 3
+                           WHEN UPPER(LTRIM(RTRIM(ISNULL(e.Position, '')))) IN (
+                                    'COORDINATOR', 'ACCOUNT COORDINATOR', 'ACTING ACCOUNT COORDINATOR',
+                                    'ASST. COORDINATOR', 'LADY COORDINATOR') THEN 2
+                           WHEN e.EmpId IS NOT NULL THEN 1
+                           ELSE 0
+                       END,
+                       ISNULL(u.IsActive, 1)
+                FROM dbo.[User] u
+                INNER JOIN dbo.UserAdAccountLink adl ON adl.UserId = u.UserId
+                LEFT JOIN dbo.AccountLevel al_override ON u.LevelId = al_override.LevelId
+                LEFT JOIN dbo.Employee e ON u.EmpId = e.EmpId
+                WHERE adl.AdAccountSid = @Sid
+                  AND NOT EXISTS (SELECT 1 FROM dbo.DepartmentAccount da WHERE da.UserId = u.UserId)";
+
+            int userId; string fullName, email; bool isDeveloper, isActive; int levelRank;
+            using (var cmd = new SqlCommand(sql, con))
+            {
+                cmd.Parameters.AddWithValue("@Sid", securityIdentifier);
+                using var reader = await cmd.ExecuteReaderAsync();
+                if (!await reader.ReadAsync()) return null;
+                userId = reader.GetInt32(0);
+                fullName = reader.GetString(1);
+                email = reader.GetString(2);
+                isDeveloper = reader.GetBoolean(3);
+                levelRank = reader.GetInt32(4);
+                isActive = reader.GetBoolean(5);
+            }
+
+            if (!isActive)
+                return new AuthResult { Success = false, ErrorMessage = "The Request Portal account linked to this Windows account is inactive. Contact IT." };
+
+            int? employeeId = null; string? employeeName = null, employeePosition = null;
+            int? companyId = null; string? companyName = null;
+            int? branchId = null; string? branchName = null;
+            int? departmentId = null; string? departmentName = null;
+
+            const string empSql = @"
+                SELECT e.EmpId, e.Name, e.Position,
+                       e.ComId, c.Name, e.BranchId, b.Name, e.DeptId, d.Name
+                FROM dbo.[User] u
+                INNER JOIN dbo.Employee e ON u.EmpId = e.EmpId
+                LEFT JOIN dbo.Company    c ON e.ComId    = c.ComId
+                LEFT JOIN dbo.Branch     b ON e.BranchId = b.BranchId
+                LEFT JOIN dbo.Department d ON e.DeptId   = d.DeptId
+                WHERE u.UserId = @UserId AND e.Active = 1";
+            using (var cmd = new SqlCommand(empSql, con))
+            {
+                cmd.Parameters.AddWithValue("@UserId", userId);
+                using var reader = await cmd.ExecuteReaderAsync();
+                if (await reader.ReadAsync())
+                {
+                    employeeId       = reader.GetInt32(0);
+                    employeeName     = reader.GetString(1);
+                    employeePosition = reader.IsDBNull(2) ? null : reader.GetString(2);
+                    companyId        = reader.IsDBNull(3) ? null : reader.GetInt32(3);
+                    companyName      = reader.IsDBNull(4) ? null : reader.GetString(4);
+                    branchId         = reader.IsDBNull(5) ? null : reader.GetInt32(5);
+                    branchName       = reader.IsDBNull(6) ? null : reader.GetString(6);
+                    departmentId     = reader.IsDBNull(7) ? null : reader.GetInt32(7);
+                    departmentName   = reader.IsDBNull(8) ? null : reader.GetString(8);
+                }
+            }
+
+            var roles = new List<string>();
+            const string rolesSql = @"
+                SELECT r.RoleName FROM dbo.UserRole ur
+                INNER JOIN dbo.Role r ON ur.RoleId = r.RoleId
+                WHERE ur.UserId = @UserId AND r.IsActive = 1 ORDER BY r.RoleName";
+            using (var cmd = new SqlCommand(rolesSql, con))
+            {
+                cmd.Parameters.AddWithValue("@UserId", userId);
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync()) roles.Add(reader.GetString(0));
+                if (roles.Count == 0) roles.Add("Requester");
+            }
+
+            _logger.LogInformation("User '{Username}' authenticated with a linked Windows account (UserId={UserId})", fullName, userId);
+
+            return new AuthResult
+            {
+                Success = true,
+                UserId = userId,
+                Name = fullName,
+                Email = email,
+                IsDeveloper = isDeveloper,
+                LevelRank = levelRank,
+                EmployeeId = employeeId,
+                EmployeeName = employeeName,
+                EmployeePosition = employeePosition,
+                CompanyId = companyId,
+                CompanyName = companyName,
+                BranchId = branchId,
+                BranchName = branchName,
+                DepartmentId = departmentId,
+                DepartmentName = departmentName,
+                Roles = roles
+            };
+        }
+
+        /// <summary>
         /// Handles all department account login scenarios when CONVERT VARBINARY auth fails.
         ///
         /// Path A — UserId IS NOT NULL (account created/set-up via DepartmentAccountsPage "Set Password"):

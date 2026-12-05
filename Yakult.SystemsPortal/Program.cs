@@ -58,6 +58,9 @@ builder.Services.AddScoped<IDemoModeService, DemoModeService>();
 builder.Services.AddScoped<IAccountAdministrationRepository, AccountAdministrationRepository>();
 builder.Services.AddScoped<IHelpItRepository, HelpItRepository>();
 builder.Services.AddScoped<IHelpItNotificationService, HelpItNotificationService>();
+builder.Services.AddScoped<IAssetRequestRepository, AssetRequestRepository>();
+builder.Services.AddScoped<IRequesterResolver, RequesterResolver>();
+builder.Services.AddScoped<IRequestFormsNotificationService, RequestFormsNotificationService>();
 builder.Services.AddScoped<IConnectionPageAccessGate, ConnectionPageAccessGate>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

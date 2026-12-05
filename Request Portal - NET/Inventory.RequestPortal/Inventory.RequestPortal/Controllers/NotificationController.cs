@@ -106,6 +106,21 @@ namespace Inventory.RequestPortal.Controllers
             if (user != null)
                 await _service.MarkAsReadAsync(id, user.UserId);
 
+            // Asset request events: referenceId is an AssetRequestId. Handled before the cartridge
+            // routing below so those routes are unchanged.
+            if (type != null && type.StartsWith("ASSET_FULFILL", StringComparison.Ordinal) && referenceId.HasValue)
+            {
+                // IT opens the request in Asset Management; if that is switched off or not theirs it falls back to the request page.
+                return RedirectToAction("Fulfill", "AssetManagement", new { id = referenceId.Value });
+            }
+
+            if (type != null && type.StartsWith("ASSET_", StringComparison.Ordinal))
+            {
+                return referenceId.HasValue
+                    ? RedirectToAction("Details", "AssetRequest", new { id = referenceId.Value })
+                    : RedirectToAction("Index", "AssetRequest");
+            }
+
             // Authorization events: referenceId is an AuthorizationId → highlight auth row by numeric ID
             object? authRouteVals = referenceId.HasValue ? new { highlight = referenceId.Value } : null;
 

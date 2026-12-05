@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using Yakult.Inventory.App.Core;
+using Yakult.Inventory.App.Helpers;
 using Yakult.Inventory.App.Session;
 using Yakult.Inventory.App.Models;
 using Yakult.Inventory.App.Models.CallMonitoring;
@@ -1893,10 +1894,7 @@ namespace Yakult.Inventory.App.Wpf.CallMonitoring
         private async Task<List<LookupItem>> LoadAssignmentCandidatesAsync()
         {
             var departments = await _repository.GetDepartmentsAsync() ?? new List<LookupItem>();
-            var itDepartment = (departments ?? Enumerable.Empty<LookupItem>())
-                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Name) &&
-                                     x.Name.IndexOf("IT", StringComparison.OrdinalIgnoreCase) >= 0)
-                ?.Name ?? "IT";
+            var itDepartment = ItDepartmentResolver.Resolve(departments, "IT");
 
             return await _repository.GetCallAssignmentCandidatesByDepartmentNameAsync(itDepartment)
                    ?? new List<LookupItem>();

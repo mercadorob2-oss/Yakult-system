@@ -1,0 +1,289 @@
+/* Request Forms (Systems Portal). Uses the portal variables from public-portal.css and the
+   faq-hero / policy-card pieces that Company Policy uses, so these pages match the rest of the portal. */
+
+/* ───────── Page shell ───────── */
+.rf-main { padding: 30px 0 72px; }
+.rf-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, .85fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .rf-layout { grid-template-columns: 1fr; } }
+.rf-stack { display: grid; gap: 20px; }
+
+.rf-card { padding: 28px; border: 1px solid rgba(15, 23, 42, .08); border-radius: 18px; background: #fff; box-shadow: 0 10px 34px rgba(15, 31, 50, .05); }
+.rf-card h2 { margin: 0 0 4px; color: var(--portal-navy); font-size: 1.12rem; }
+.rf-card > header p, .rf-muted { margin: 0; color: var(--portal-muted); font-size: .86rem; line-height: 1.5; }
+.rf-card--flush { padding: 0; overflow: hidden; }
+.rf-card__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--portal-line); }
+.rf-card__head h2 { margin: 0; }
+.rf-card__body { padding: 22px 24px; }
+
+.rf-section-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.rf-section-heading > span { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 50%; background: var(--portal-red-soft); color: var(--portal-red-dark); font-weight: 800; }
+.rf-section-heading h2 { margin: 0 0 3px; color: var(--portal-navy); font-size: 1.12rem; }
+.rf-section-heading p { margin: 0; color: var(--portal-muted); font-size: .84rem; }
+.rf-divider { height: 1px; margin: 26px 0; background: var(--portal-line); border: 0; }
+
+/* ───────── Alerts ───────── */
+.rf-alert { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 18px; padding: 13px 16px; border-radius: 12px; font-size: .9rem; line-height: 1.5; }
+.rf-alert strong { font-weight: 800; }
+.rf-alert--success { background: #eef9f1; border: 1px solid #b7e0c3; color: #17602f; }
+.rf-alert--error { background: #fff1f1; border: 1px solid #f1b8bb; color: #8f1219; }
+.rf-alert--info { background: #eef4fb; border: 1px solid #c4d7ee; color: #1d4a7c; }
+
+/* ───────── Who is submitting ───────── */
+.rf-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin-bottom: 8px; padding: 16px 18px; border-radius: 14px; background: linear-gradient(135deg, #fff7f7 0%, #f4f7f9 100%); border: 1px solid var(--portal-line); }
+.rf-who small { display: block; margin-bottom: 3px; color: var(--portal-muted); font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.rf-who strong { color: var(--portal-ink); font-size: .95rem; }
+
+/* ───────── Form fields ───────── */
+.rf-form { display: grid; gap: 18px; }
+.rf-field { display: grid; gap: 6px; }
+.rf-field label { font-weight: 700; font-size: .88rem; color: var(--portal-ink); }
+.rf-field input, .rf-field select, .rf-field textarea { width: 100%; padding: 11px 13px; border: 1px solid rgba(15, 23, 42, .18); border-radius: 10px; font: inherit; font-size: .95rem; background: #fff; color: var(--portal-ink); transition: border-color .15s, box-shadow .15s; }
+.rf-field input:focus, .rf-field select:focus, .rf-field textarea:focus { outline: none; border-color: var(--portal-red); box-shadow: 0 0 0 3px rgba(215, 25, 32, .14); }
+.rf-field select:disabled { background: #eef2f6; color: #7a8794; cursor: not-allowed; }
+.rf-field textarea { min-height: 130px; resize: vertical; }
+.rf-hint { color: var(--portal-muted); font-size: .78rem; line-height: 1.5; }
+.rf-star { color: var(--portal-red); font-weight: 800; }
+.rf-opt { color: var(--portal-muted); font-weight: 400; font-size: .8rem; }
+.rf-error { color: #b0141c; font-size: .82rem; }
+.rf-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.rf-count { display: flex; justify-content: space-between; gap: 12px; }
+.rf-count span:last-child { color: var(--portal-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+
+.rf-org { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 18px; border: 1px solid #f0c7c9; border-radius: 14px; background: #fff8f8; }
+.rf-org__note { grid-column: 1 / -1; margin: 0; color: #6b3a3d; font-size: .82rem; }
+@media (max-width: 720px) { .rf-org { grid-template-columns: 1fr; } }
+
+/* Asset picker */
+.rf-picker { position: relative; }
+.rf-picker-results { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin-top: 6px; max-height: 330px; overflow-y: auto; background: #fff; border: 1px solid var(--portal-line); border-radius: 12px; box-shadow: 0 18px 44px rgba(20, 38, 60, .18); }
+.rf-picker-results[hidden] { display: none; }
+.rf-picker-group { padding: 7px 14px; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--portal-muted); background: var(--portal-soft); }
+.rf-picker-item { display: block; width: 100%; padding: 10px 14px; border: 0; border-top: 1px solid #eef1f4; background: #fff; text-align: left; font: inherit; cursor: pointer; }
+.rf-picker-item:hover, .rf-picker-item:focus { background: var(--portal-red-soft); outline: none; }
+.rf-picker-item small { display: block; margin-top: 2px; color: var(--portal-muted); }
+.rf-picked { display: none; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid #b7e0c3; border-radius: 12px; background: #eef9f1; }
+.rf-picked.is-visible { display: flex; }
+.rf-link-button { padding: 0; border: 0; background: none; color: var(--portal-red-dark); font: inherit; font-weight: 800; cursor: pointer; }
+
+.rf-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 4px; }
+.rf-note { margin: 4px 0 0; color: var(--portal-muted); font-size: .78rem; }
+
+/* ───────── Side panel ───────── */
+.rf-side { position: sticky; top: 24px; padding: 26px; border: 1px solid rgba(15, 23, 42, .08); border-radius: 18px; background: linear-gradient(180deg, #fff 0%, #f6f8fa 100%); }
+@media (max-width: 900px) { .rf-side { position: static; } }
+.rf-side h2 { margin: 0 0 16px; font-size: 1.05rem; color: var(--portal-navy); }
+.rf-timeline { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 0; }
+.rf-timeline li { position: relative; padding: 0 0 18px 44px; color: #334155; font-size: .9rem; line-height: 1.45; }
+.rf-timeline li:last-child { padding-bottom: 0; }
+.rf-timeline li::before { content: attr(data-step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--portal-red); color: #fff; font-weight: 800; font-size: .8rem; box-shadow: 0 6px 14px rgba(215, 25, 32, .25); }
+.rf-timeline li::after { content: ""; position: absolute; left: 14px; top: 32px; bottom: 2px; width: 2px; background: linear-gradient(var(--portal-red), #f1c3c5); }
+.rf-timeline li:last-child::after { display: none; }
+.rf-timeline strong { display: block; color: var(--portal-navy); }
+.rf-tip { padding: 13px 15px; border: 1px solid rgba(15, 23, 42, .08); border-radius: 12px; background: #fff; color: #475569; font-size: .85rem; line-height: 1.5; }
+.rf-side dl { margin: 0 0 16px; display: grid; gap: 12px; }
+.rf-side dt { color: var(--portal-muted); font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; }
+.rf-side dd { margin: 2px 0 0; color: var(--portal-ink); font-weight: 650; overflow-wrap: anywhere; }
+
+/* ───────── Review dialog ───────── */
+.rf-overlay { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(15, 31, 50, .55); backdrop-filter: blur(3px); }
+.rf-overlay[hidden] { display: none; }
+.rf-dialog { position: relative; width: min(680px, 100%); max-height: min(780px, calc(100vh - 40px)); overflow-y: auto; padding: 32px; border: 1px solid var(--portal-line); border-radius: 20px; background: #fff; box-shadow: 0 30px 80px rgba(20, 38, 60, .28); }
+.rf-dialog h2 { margin: 8px 0 6px; color: var(--portal-navy); }
+.rf-dialog > p { margin: 0; color: var(--portal-muted); }
+.rf-dialog__close { position: absolute; top: 14px; right: 16px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--portal-soft); color: var(--portal-navy); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.rf-dialog__mark { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 12px; border-radius: 50%; background: var(--portal-red-soft); color: var(--portal-red-dark); font-size: 1.25rem; font-weight: 850; }
+.rf-review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 22px 0 0; }
+.rf-review > div { min-width: 0; }
+.rf-review > div.is-wide { grid-column: 1 / -1; }
+.rf-review dt { margin-bottom: 3px; color: var(--portal-muted); font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.rf-review dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rf-next { margin: 20px 0; padding: 12px 14px; border-left: 3px solid var(--portal-red); background: var(--portal-red-soft); color: var(--portal-ink); font-size: .84rem; border-radius: 0 10px 10px 0; }
+.rf-dialog__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 620px) { .rf-dialog { padding: 24px 20px; } .rf-review { grid-template-columns: 1fr; } .rf-dialog__actions .portal-button { width: 100%; } }
+
+/* ───────── Landing: forms + my requests ───────── */
+.rf-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 6px 0 16px; }
+.rf-section-title h2 { margin: 0; color: var(--portal-navy); font-size: 1.35rem; letter-spacing: -.01em; }
+.rf-section-title p { margin: 0; color: var(--portal-muted); font-size: .9rem; }
+.rf-forms { margin-bottom: 44px; }
+.rf-form-card { position: relative; }
+.policy-card .rf-form-card__icon { flex: 0 0 auto; display: grid; overflow: visible; -webkit-line-clamp: unset; place-items: center; width: 46px; height: 46px; margin-bottom: 4px; border-radius: 14px; background: var(--portal-red-soft); color: var(--portal-red-dark); }
+.policy-card .rf-form-card__icon svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.policy-card .rf-form-card__flow { flex: 0 0 auto; display: block; overflow: visible; -webkit-line-clamp: unset; margin-top: 2px; padding-top: 10px; border-top: 1px dashed var(--portal-line); color: var(--portal-muted); font-size: .78rem; }
+
+.rf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rf-chip { padding: 7px 15px; border: 1px solid var(--portal-line); border-radius: 999px; background: #fff; color: var(--portal-ink); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; transition: all .15s; }
+.rf-chip:hover { border-color: var(--portal-red); color: var(--portal-red-dark); }
+.rf-chip.is-active { background: var(--portal-red); border-color: var(--portal-red); color: #fff; box-shadow: 0 6px 16px rgba(215, 25, 32, .25); }
+
+.rf-requests { display: grid; gap: 12px; margin-top: 16px; }
+.rf-req { display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; align-items: center; padding: 18px 22px; border: 1px solid var(--portal-line); border-left: 5px solid #cbd5df; border-radius: 16px; background: #fff; color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.rf-req:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(15, 31, 50, .09); }
+.rf-req--ok { border-left-color: #2e7d32; }
+.rf-req--wait { border-left-color: #e0a100; }
+.rf-req--bad { border-left-color: var(--portal-red); }
+.rf-req__top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.rf-req__number { color: var(--portal-navy); font-weight: 850; letter-spacing: .02em; }
+.rf-req__item { margin: 4px 0 0; color: #33415c; }
+.rf-req__meta { margin: 2px 0 0; color: var(--portal-muted); font-size: .8rem; }
+.rf-req__go { color: var(--portal-red-dark); font-weight: 800; white-space: nowrap; }
+.rf-req__mini { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+.rf-req__mini i { height: 5px; border-radius: 999px; background: #e3e8ee; }
+.rf-req__mini i.is-on { background: #2e7d32; }
+.rf-req__mini i.is-now { background: #e0a100; }
+.rf-req--bad .rf-req__mini i, .rf-req--off .rf-req__mini i { background: #e3e8ee; }
+@media (max-width: 620px) { .rf-req { grid-template-columns: 1fr; } .rf-req__go { justify-self: start; } }
+
+.rf-type { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .7rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: #fdeaea; color: #a90f16; }
+.rf-type--replace { background: #e3f1fb; color: #1d5b8f; }
+.rf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: .75rem; font-weight: 800; background: #e7ebef; color: #3b4857; white-space: nowrap; }
+.rf-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.rf-pill--ok { background: #e4f5e8; color: #17602f; }
+.rf-pill--wait { background: #fff3d6; color: #8a5a00; }
+.rf-pill--bad { background: #fde5e6; color: #a90f16; }
+
+.rf-empty { padding: 44px 20px; border: 1px dashed #cbd5df; border-radius: 16px; background: #fff; text-align: center; color: var(--portal-muted); }
+.rf-empty strong { display: block; margin-bottom: 4px; color: var(--portal-navy); font-size: 1.05rem; }
+
+/* ───────── Request status page ───────── */
+.rf-stepper { display: grid; grid-template-columns: repeat(5, 1fr); margin: 6px 0 4px; padding: 0; list-style: none; }
+.rf-stepper li { position: relative; padding-top: 46px; text-align: center; color: var(--portal-muted); font-size: .82rem; font-weight: 700; }
+.rf-stepper li::before { content: attr(data-step); position: absolute; top: 0; left: 50%; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; background: #e3e8ee; color: #6b7a8c; font-weight: 850; }
+.rf-stepper li::after { content: ""; position: absolute; top: 16px; left: -50%; width: 100%; height: 3px; background: #e3e8ee; }
+.rf-stepper li:first-child::after { display: none; }
+.rf-stepper li.is-done { color: var(--portal-ink); }
+.rf-stepper li.is-done::before { content: "\2713"; background: #2e7d32; color: #fff; }
+.rf-stepper li.is-done::after, .rf-stepper li.is-current::after { background: #2e7d32; }
+.rf-stepper li.is-current { color: var(--portal-navy); font-weight: 850; }
+.rf-stepper li.is-current::before { background: var(--portal-red); color: #fff; box-shadow: 0 0 0 6px rgba(215, 25, 32, .14); }
+.rf-stepper li.is-skipped::before { content: "-"; background: #f0f2f5; color: #98a4b3; }
+.rf-stepper small { display: block; margin-top: 2px; color: var(--portal-muted); font-weight: 600; font-size: .72rem; }
+
+.rf-dl { display: grid; grid-template-columns: minmax(130px, 200px) 1fr; gap: 10px 18px; margin: 0; }
+.rf-dl dt { color: var(--portal-muted); font-size: .84rem; }
+.rf-dl dd { margin: 0; color: var(--portal-ink); white-space: pre-wrap; }
+@media (max-width: 560px) { .rf-dl { grid-template-columns: 1fr; gap: 2px; } .rf-dl dd { margin-bottom: 10px; } }
+
+.rf-table-wrap { overflow-x: auto; }
+.rf-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.rf-table th { padding: 11px 14px; background: var(--portal-soft); color: var(--portal-muted); font-size: .7rem; font-weight: 800; text-align: left; text-transform: uppercase; letter-spacing: .06em; }
+.rf-table td { padding: 14px; border-top: 1px solid #eef1f4; vertical-align: top; }
+.rf-table td strong { color: var(--portal-navy); }
+
+.rf-approvals { display: grid; gap: 12px; }
+.rf-approval { display: flex; gap: 14px; padding: 14px 16px; border: 1px solid var(--portal-line); border-radius: 14px; background: #fff; }
+.rf-approval__dot { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #e4f5e8; color: #17602f; font-weight: 850; }
+.rf-approval--bad .rf-approval__dot { background: #fde5e6; color: #a90f16; }
+.rf-approval strong { color: var(--portal-navy); }
+
+/* ───────── Request type choice (New item / Replacement) ───────── */
+.rf-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 620px) { .rf-choices { grid-template-columns: 1fr; } }
+.rf-choice { position: relative; display: block; cursor: pointer; }
+.rf-choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.rf-choice__box { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 18px 18px 16px; border: 2px solid var(--portal-line); border-radius: 16px; background: #fff; transition: border-color .15s, box-shadow .15s, background .15s, transform .15s; }
+.rf-choice__box strong { color: var(--portal-navy); font-size: 1.05rem; }
+.rf-choice__box > span:last-child { color: var(--portal-muted); font-size: .84rem; line-height: 1.5; }
+.rf-choice__icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--portal-red-soft); color: var(--portal-red-dark); }
+.rf-choice__icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rf-choice:hover .rf-choice__box { border-color: #e6a5a8; transform: translateY(-1px); }
+.rf-choice input:checked + .rf-choice__box { border-color: var(--portal-red); background: #fff8f8; box-shadow: 0 10px 26px rgba(215, 25, 32, .14); }
+.rf-choice input:checked + .rf-choice__box .rf-choice__icon { background: var(--portal-red); color: #fff; }
+.rf-choice input:focus-visible + .rf-choice__box { outline: 3px solid rgba(215, 25, 32, .35); outline-offset: 2px; }
+.rf-group[hidden] { display: none; }
+.rf-group .rf-form { margin-top: 0; }
+
+/* Policy-card arrow: keep "Start request ->" on one line */
+.policy-card em span { display: inline; overflow: visible; -webkit-line-clamp: unset; flex: none; }
+/* ───────── Department card on the Request Forms page ───────── */
+.rf-depts { display: grid; gap: 18px; }
+.rf-dept { border: 1px solid var(--portal-line); border-top: 4px solid var(--portal-red); border-radius: 18px; background: #fff; box-shadow: 0 10px 30px rgba(15, 31, 50, .05); overflow: hidden; }
+.rf-dept__head { display: flex; align-items: center; gap: 16px; padding: 22px 26px 18px; background: linear-gradient(180deg, #fff8f8 0%, #fff 100%); border-bottom: 1px solid var(--portal-line); }
+.rf-dept__head small { display: block; color: var(--portal-muted); font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.rf-dept__head h3 { margin: 2px 0 0; color: var(--portal-navy); font-size: 1.5rem; letter-spacing: -.01em; }
+.rf-dept__head .rf-form-card__icon { width: 52px; height: 52px; margin: 0; }
+.rf-dept__count { margin-left: auto; padding: 5px 13px; border-radius: 999px; background: var(--portal-red-soft); color: var(--portal-red-dark); font-size: .75rem; font-weight: 800; }
+.rf-dept__forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; }
+.rf-dept__forms li { border-top: 1px solid #eef1f4; }
+.rf-dept__forms li:first-child { border-top: 0; }
+@media (min-width: 760px) { .rf-dept__forms li + li { border-left: 1px solid #eef1f4; border-top: 0; } }
+.rf-dept__form { display: flex; align-items: flex-start; gap: 16px; height: 100%; padding: 22px 26px; color: inherit; text-decoration: none; transition: background .15s; }
+.rf-dept__form:hover, .rf-dept__form:focus-visible { background: #fff8f8; outline: none; }
+.rf-dept__formicon { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--portal-red-soft); color: var(--portal-red-dark); }
+.rf-dept__formicon svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rf-dept__formtext { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.rf-dept__formtext strong { color: var(--portal-navy); font-size: 1.1rem; }
+.rf-dept__formtext span { color: #33415c; font-size: .9rem; line-height: 1.5; }
+.rf-dept__formtext small { padding-top: 8px; border-top: 1px dashed var(--portal-line); color: var(--portal-muted); font-size: .78rem; }
+.rf-dept__go { align-self: center; flex: 0 0 auto; color: var(--portal-red-dark); font-weight: 800; white-space: nowrap; }
+.rf-dept__form:hover .rf-dept__go { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 620px) { .rf-dept__head { flex-wrap: wrap; } .rf-dept__form { flex-wrap: wrap; } .rf-dept__go { margin-left: 58px; } }
+/* ───────── Polish: breadcrumbs, inline errors, side links, hero path ───────── */
+.rf-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; color: var(--portal-muted); font-size: .8rem; font-weight: 600; }
+.rf-crumbs a { color: var(--portal-red-dark); text-decoration: none; }
+.rf-crumbs a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rf-crumbs [aria-current] { color: var(--portal-ink); }
+
+.rf-field--error input, .rf-field--error select, .rf-field--error textarea, .rf-field--error .rf-picker input { border-color: #d71920; background: #fffafa; box-shadow: 0 0 0 3px rgba(215, 25, 32, .12); }
+.rf-field .rf-error { display: flex; align-items: center; gap: 6px; font-weight: 650; }
+.rf-field .rf-error::before { content: "!"; display: inline-grid; place-items: center; flex: 0 0 18px; height: 18px; border-radius: 50%; background: #d71920; color: #fff; font-size: .7rem; font-weight: 850; }
+
+.rf-side__other { margin: 16px 0 0; padding-top: 14px; border-top: 1px dashed var(--portal-line); color: var(--portal-muted); font-size: .85rem; }
+.rf-side__other a { color: var(--portal-red-dark); font-weight: 800; text-decoration: none; }
+.rf-side__other a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.faq-hero--policy .rf-crumbs + .portal-eyebrow { display: block; }
+.faq-hero__summary span { min-width: 64px; }
+
+/* A little more room and calmer rhythm for long forms */
+.rf-card { padding: clamp(20px, 3vw, 32px); }
+.rf-form > .rf-section-heading:first-child, .rf-card > form > .rf-section-heading:first-child { margin-top: 0; }
+.rf-form .rf-pair { align-items: start; }
+.rf-field input::placeholder, .rf-field textarea::placeholder { color: #8a96a5; }
+.rf-field select { appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235f6d7e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>"); background-repeat: no-repeat; background-position: right 13px center; padding-right: 36px; }
+.rf-actions .portal-button { min-height: 46px; padding-inline: 22px; }
+@media (max-width: 620px) { .rf-actions { flex-direction: column; align-items: stretch; } .rf-actions .portal-button { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .rf-req, .rf-choice__box, .rf-dept__form { transition: none; } .rf-req:hover { transform: none; } }
+.rf-side__links { display: grid; gap: 10px; margin-top: 14px; }
+.rf-side__links .portal-button { width: 100%; }
+@media (max-width: 480px) { .rf-who { grid-template-columns: 1fr; } }
+
+.rf-dept__head .rf-form-card__icon { flex: 0 0 auto; display: grid; place-items: center; width: 52px; height: 52px; margin: 0; border-radius: 14px; background: var(--portal-red-soft); color: var(--portal-red-dark); }
+.rf-dept__head .rf-form-card__icon svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* ───────── Review dialog: repeat warning + success panel (same flow as the IT Help ticket form) ───────── */
+.rf-repeat { display: grid; gap: 6px; margin: 18px 0 0; padding: 13px 15px; border: 1px solid #f0c7c9; border-radius: 12px; background: #fff8f8; color: var(--portal-ink); font-size: .86rem; }
+.rf-repeat strong { color: var(--portal-red-dark); }
+.rf-repeat__check { display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; font-weight: 700; cursor: pointer; }
+.rf-repeat__check input { width: auto; margin-top: 3px; accent-color: var(--portal-red); }
+
+.rf-dialog__mark--ok { background: #e4f5e8; color: #17602f; }
+.rf-success-code { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0 6px; padding: 16px 18px; border: 1px solid var(--portal-line); border-radius: 14px; background: linear-gradient(135deg, #fff7f7 0%, #f4f7f9 100%); }
+.rf-success-code span { display: block; color: var(--portal-muted); font-size: .72rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.rf-success-code strong { color: var(--portal-red-dark); font-size: 1.6rem; letter-spacing: .05em; }
+.rf-copy-status { min-height: 1.2em; margin: 0 0 8px; color: var(--portal-muted); font-size: .8rem; }
+.rf-review--compact { margin-top: 10px; }
+.rf-notify { margin: 16px 0 0; padding: 11px 14px; border-radius: 10px; background: var(--portal-soft); color: #334155; font-size: .86rem; }
+.rf-notify--ok { background: #eef9f1; color: #17602f; }
+.rf-dialog__actions a.portal-button { text-decoration: none; }
+@media (max-width: 620px) { .rf-success-code { flex-wrap: wrap; } }
+.rf-track { display: flex; align-items: center; gap: 14px; margin: 14px 0 0; padding: 6px 8px 6px 18px; border: 1px solid var(--portal-line); border-radius: 999px; background: #fff; box-shadow: 0 6px 18px rgba(15, 31, 50, .05); }
+.rf-track:focus-within { border-color: var(--portal-red); box-shadow: 0 0 0 3px rgba(215, 25, 32, .12); }
+.rf-track input { flex: 1; min-width: 0; padding: 10px 0; border: 0; outline: none; background: transparent; font: inherit; }
+.rf-track__count { padding-right: 10px; color: var(--portal-muted); font-size: .8rem; white-space: nowrap; }
+/* The hidden attribute must win over component display rules (an empty error bar showed in the dialog). */
+.rf-overlay [hidden], .rf-alert[hidden], .rf-picker-results[hidden] { display: none !important; }
+.rf-notify + .rf-dialog__actions, .rf-next + .rf-dialog__actions { margin-top: 20px; }
+.rf-dialog__actions { align-items: center; }
+/* Several items or assets in one request */
+.rf-lines { display: grid; gap: 16px; }
+.rf-line { padding: 16px 18px 6px; border: 1px solid var(--portal-line); border-radius: 14px; background: #fff; }
+.rf-line__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.rf-line__title { font-weight: 850; color: var(--portal-navy); }
+.rf-add { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.rf-add .rf-hint { margin: 0; }
+
+/* Delivery: where an approved request stands in Asset Management */
+.rf-delivery { display: flex; flex-wrap: wrap; gap: 28px; }
+.rf-delivery div { display: flex; flex-direction: column; }
+.rf-delivery strong { font-size: 1.35rem; color: var(--portal-navy); line-height: 1.1; }
+.rf-delivery small { color: #6b7686; font-size: .8rem; }

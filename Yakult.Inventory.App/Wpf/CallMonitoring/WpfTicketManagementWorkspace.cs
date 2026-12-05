@@ -4814,9 +4814,7 @@ namespace Yakult.Inventory.App.Wpf.CallMonitoring
 
         private static string GuessItDepartmentName(IEnumerable<LookupItem> departments)
         {
-            var match = (departments ?? Enumerable.Empty<LookupItem>())
-                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Name) && x.Name.IndexOf("IT", StringComparison.OrdinalIgnoreCase) >= 0);
-            return match?.Name ?? "IT";
+            return ItDepartmentResolver.Resolve(departments, "IT");
         }
 
         private static List<ActivityTimelineItem> BuildActivityItems(

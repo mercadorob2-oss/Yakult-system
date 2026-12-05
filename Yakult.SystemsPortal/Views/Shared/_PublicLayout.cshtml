@@ -58,6 +58,7 @@
                     </div>
                 </details>
                 <a asp-controller="Public" asp-action="Services" aria-current="@Current("Services")">Services &amp; Portals</a>
+                <a asp-controller="RequestForms" asp-action="Index" aria-current="@(ViewContext.RouteData.Values["controller"]?.ToString() is "RequestForms" or "AssetRequest" ? "page" : "false")">Request Forms</a>
                 <a asp-controller="Public" asp-action="Help" aria-current="@Current("Help")">IT Help</a>
                 @if (isDemoModeAvailable && isSignedIn && canUseDemoMode)
                 {
@@ -79,6 +80,7 @@
                         </summary>
                         <div class="portal-account-menu__panel">
                             <a asp-controller="Public" asp-action="MyLearning">My Learning</a>
+                            <a asp-controller="RequestForms" asp-action="Index">My Requests</a>
                             @if (User.HasClaim("IsDeveloper", "true") || User.IsInRole("PortalAdmin"))
                             {
                                 <a asp-controller="Admin" asp-action="Dashboard">Admin dashboard</a>

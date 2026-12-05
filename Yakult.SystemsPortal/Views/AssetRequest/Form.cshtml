@@ -1,0 +1,379 @@
+@model AssetRequestFormViewModel
+@{
+    Layout = "_PublicLayout";
+    var input = Model.Input;
+    bool isReplacement = string.Equals(input.RequestType, "Replacement", StringComparison.OrdinalIgnoreCase);
+    string formTitle = isReplacement ? "Request a replacement" : "Request a new item";
+    ViewData["Title"] = formTitle;
+    var rows = input.Lines();
+    string LabelOf(AssetLineInput l) => l.ReplacesItemId.HasValue && Model.AssetLabels.TryGetValue(l.ReplacesItemId.Value, out var lbl) ? lbl : string.Empty;
+}
+<link rel="stylesheet" href="~/css/request-forms.css" asp-append-version="true" />
+
+<header class="faq-hero faq-hero--policy">
+    <div class="portal-container faq-hero__inner">
+        <div>
+            <nav class="rf-crumbs" aria-label="Breadcrumb">
+                <a asp-controller="RequestForms" asp-action="Index">Request Forms</a><span aria-hidden="true">/</span>
+                <span>IT Forms</span><span aria-hidden="true">/</span>
+                <span aria-current="page">@formTitle</span>
+            </nav>
+            <span class="portal-eyebrow">IT Forms</span>
+            <h1>@formTitle</h1>
+            <p>
+                @if (isReplacement)
+                {
+                    <text>Pick the asset that needs replacing. Your department Supervisor approves first, then IT inspects it before a Manager and the Comptroller approve.</text>
+                }
+                else
+                {
+                    <text>Tell us what you need. You do not have to know the exact model; IT decides the final item.</text>
+                }
+            </p>
+        </div>
+        <aside class="faq-hero__summary" aria-label="Approval path">
+            <span><strong>1</strong>Supervisor</span>
+            <span><strong>2</strong>IT</span>
+            <span><strong>3</strong>Manager</span>
+            <span><strong>4</strong>Comptroller</span>
+        </aside>
+    </div>
+</header>
+
+<main class="rf-main">
+    <div class="portal-container rf-layout">
+        <div class="rf-stack">
+            @await Html.PartialAsync("_RequestFormsDemoBanner", "The answers below are samples, so you can see the form filled in. Submitting shows the confirmation screen but saves nothing and notifies nobody.")
+
+            @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+            {
+                <div class="rf-alert rf-alert--error" role="alert" id="rfServerError"><span>@Model.ErrorMessage</span></div>
+            }
+
+            <div class="rf-card">
+                <form asp-controller="AssetRequest" asp-action="Form" method="post" id="rfForm" class="rf-form" novalidate>
+                    <input type="hidden" name="ConfirmedSubmission" id="rfConfirmed" value="false" />
+                    <input type="hidden" name="ConfirmedRepeatSubmission" id="rfConfirmedRepeat" value="false" />
+                    <input type="hidden" name="RequestType" id="RequestType" value="@(isReplacement ? "Replacement" : "New")" />
+
+                    @await Html.PartialAsync("_RequesterSection", Model, new ViewDataDictionary(ViewData) { ["Org"] = input })
+
+                    <hr class="rf-divider" />
+
+                    <div class="rf-section-heading">
+                        <span aria-hidden="true">2</span>
+                        @if (isReplacement)
+                        {
+                            <div><h2>Which assets need replacing?</h2><p>Search the asset register by name, serial number or model. Add every asset this request covers.</p></div>
+                        }
+                        else
+                        {
+                            <div><h2>What do you need?</h2><p>Add every item this request covers. Fields marked <span class="rf-star">*</span> are required.</p></div>
+                        }
+                    </div>
+
+                    <div class="rf-lines" id="rfLines">
+                        @for (int i = 0; i < rows.Count; i++)
+                        {
+                            if (isReplacement)
+                            {
+                                @await Html.PartialAsync("_AssetLine", new AssetLineRow { Index = i, Line = rows[i], Label = LabelOf(rows[i]) })
+                            }
+                            else
+                            {
+                                @await Html.PartialAsync("_ItemLine", new AssetLineRow { Index = i, Line = rows[i], Categories = Model.Categories })
+                            }
+                        }
+                    </div>
+                    <template id="rfLineTemplate">
+                        @if (isReplacement)
+                        {
+                            @await Html.PartialAsync("_AssetLine", new AssetLineRow { Index = 0, Line = new AssetLineInput() })
+                        }
+                        else
+                        {
+                            @await Html.PartialAsync("_ItemLine", new AssetLineRow { Index = 0, Line = new AssetLineInput(), Categories = Model.Categories })
+                        }
+                    </template>
+                    <div class="rf-add">
+                        <button type="button" class="portal-button portal-button--outline" id="rfAddLine">+ @(isReplacement ? "Add another asset" : "Add another item")</button>
+                        <span class="rf-hint" id="rfLineCount"></span>
+                    </div>
+                    <hr class="rf-divider" />
+
+                    <div class="rf-section-heading">
+                        <span aria-hidden="true">3</span>
+                        <div><h2>@(isReplacement ? "Why replace them?" : "Why do you need them?")</h2><p>One reason covers everything above. Your Supervisor, IT, the Manager and the Comptroller read it.</p></div>
+                    </div>
+                    <div class="rf-field">
+                        <label for="Justification">@(isReplacement ? "What is wrong with them?" : "Reason") <span class="rf-star">*</span></label>
+                        <textarea id="Justification" name="Justification" maxlength="1000" minlength="10" required
+                                  placeholder="@(isReplacement ? "For example: the screen is cracked and the laptop no longer turns on." : "Explain how the items will be used and why they are needed.")">@input.Justification</textarea>
+                        <div class="rf-count"><span class="rf-hint">At least 10 characters. Be specific.</span><span id="rfCounter">0 / 1,000</span></div>
+                    </div>
+
+                    <div class="rf-actions">
+                        <button type="button" class="portal-button" id="rfReviewBtn">Review request <span aria-hidden="true">&rarr;</span></button>
+                        <a class="portal-button portal-button--outline" asp-controller="RequestForms" asp-action="Index">Cancel</a>
+                    </div>
+                    <p class="rf-note">Your request is not sent until you select <strong>Confirm &amp; submit</strong> in the review step.</p>
+                </form>
+            </div>
+        </div>
+
+        <aside class="rf-side" aria-label="What happens next">
+            <span class="portal-eyebrow">What happens next</span>
+            <h2>Five steps to approval</h2>
+            <ol class="rf-timeline">
+                <li data-step="1"><strong>Your department Supervisor approves</strong>They sign first. This step is skipped if you are a Supervisor or Manager yourself, or your department has none.</li>
+                @if (isReplacement)
+                {
+                    <li data-step="2"><strong>IT assesses the asset</strong>An IT Supervisor records its condition and whether to replace, repair or keep it, and signs.</li>
+                }
+                else
+                {
+                    <li data-step="2"><strong>IT reviews it</strong>An IT Supervisor confirms the item to buy and its estimated cost, and signs.</li>
+                }
+                <li data-step="3"><strong>A Manager approves</strong>A Manager of your department or of IT signs.</li>
+                <li data-step="4"><strong>The Comptroller approves</strong>The final signature.</li>
+                <li data-step="5"><strong>You are notified</strong>Track every step under My requests.</li>
+            </ol>
+            <div class="rf-tip">
+                @if (isReplacement)
+                {
+                    <text><strong>Tip:</strong> only one open request is allowed for each asset, so check My requests if you already asked. You can add up to 10 assets to one request.</text>
+                }
+                else
+                {
+                    <text><strong>Tip:</strong> a clear reason, such as who will use it and why, gets a faster decision. You can add up to 10 items to one request.</text>
+                }
+            </div>
+            <p class="rf-side__other">
+                @if (isReplacement)
+                {
+                    <text>Need something new instead? <a asp-action="NewItem">Request a new item</a></text>
+                }
+                else
+                {
+                    <text>Something broken? <a asp-action="Replacement">Request a replacement</a></text>
+                }
+            </p>
+        </aside>
+    </div>
+</main>
+
+@await Html.PartialAsync("_ReviewDialog", Model)
+
+@section Scripts {
+<script src="~/js/request-forms.js" asp-append-version="true"></script>
+<script>
+    (function () {
+        var rf = window.RequestForms;
+        var rep = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(isReplacement));
+        var picker = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ShowOrganizationPicker));
+        if (picker) {
+            rf.initOrganization({
+                companyId: 'CompanyId', departmentId: 'DepartmentId', branchId: 'BranchId',
+                options: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.OrganizationOptions)),
+                initial: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { companyId = input.CompanyId, departmentId = input.DepartmentId, branchId = input.BranchId }))
+            });
+        }
+        rf.initCounter('Justification', 'rfCounter');
+
+        function val(id) { var e = rf.byId(id); return e ? e.value.trim() : ''; }
+        function where() {
+            if (picker) {
+                return [rf.selectedText(rf.byId('CompanyId')), rf.selectedText(rf.byId('DepartmentId')), rf.selectedText(rf.byId('BranchId'))].join(' / ');
+            }
+            return rf.byId('rfWho').dataset.orgLabel;
+        }
+
+        // ── Rows: one per item (New) or asset (Replacement) ──────────────────────────
+        var MAX = @AssetRequestInput.MaxLines;
+        var linesBox = rf.byId('rfLines'), tpl = rf.byId('rfLineTemplate'), addBtn = rf.byId('rfAddLine'), countEl = rf.byId('rfLineCount');
+        var searchUrl = '@Url.Action("SearchAssets", "AssetRequest")';
+        var uid = 0;
+
+        function lineEls() { return Array.prototype.slice.call(linesBox.querySelectorAll('[data-line]')); }
+        function fieldOfLine(line, f) { return line.querySelector('[data-f="' + f + '"]'); }
+
+        function renumber() {
+            var lines = lineEls();
+            lines.forEach(function (line, i) {
+                line.querySelector('[data-title]').textContent = (rep ? 'Asset ' : 'Item ') + (i + 1);
+                line.querySelectorAll('[data-f]').forEach(function (c) { c.name = 'Items[' + i + '].' + c.dataset.f; });
+                line.querySelector('[data-remove]').hidden = lines.length < 2;
+            });
+            addBtn.disabled = lines.length >= MAX;
+            countEl.textContent = lines.length + ' of ' + MAX + ' ' + (rep ? 'assets' : 'items');
+        }
+
+        function closeAllResults(except) {
+            linesBox.querySelectorAll('[data-results]').forEach(function (r) { if (r !== except) { r.hidden = true; r.innerHTML = ''; } });
+        }
+
+        function wirePicker(line) {
+            var hidden = fieldOfLine(line, 'ReplacesItemId');
+            var pickField = line.querySelector('[data-pickfield]');
+            var picked = line.querySelector('[data-picked]'), pickedText = line.querySelector('[data-picked-label]');
+            var box = line.querySelector('[data-picker]'), search = line.querySelector('[data-search]'), results = line.querySelector('[data-results]');
+            var timer = null, counter = 0;
+
+            function clearResults() { results.hidden = true; results.innerHTML = ''; }
+            function takenElsewhere(itemId) {
+                return lineEls().some(function (other) { return other !== line && fieldOfLine(other, 'ReplacesItemId').value === String(itemId); });
+            }
+            function choose(item) {
+                if (takenElsewhere(item.itemId)) {
+                    rf.showError(pickField.id, 'This asset is already in the request.', search.id);
+                    return;
+                }
+                hidden.value = item.itemId;
+                pickedText.textContent = item.label;
+                picked.classList.add('is-visible');
+                box.style.display = 'none';
+                search.value = '';
+                rf.clearError(pickField.id);
+                clearResults();
+            }
+            function render(items) {
+                results.innerHTML = '';
+                if (!items.length) {
+                    var none = document.createElement('div');
+                    none.className = 'rf-picker-group';
+                    none.textContent = 'No assets found. Try another name, serial number or model.';
+                    results.appendChild(none);
+                    results.hidden = false;
+                    return;
+                }
+                var last = null;
+                items.forEach(function (item) {
+                    if (item.group !== last) {
+                        var g = document.createElement('div');
+                        g.className = 'rf-picker-group';
+                        g.textContent = item.group;
+                        results.appendChild(g);
+                        last = item.group;
+                    }
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'rf-picker-item';
+                    var strong = document.createElement('strong');
+                    strong.textContent = item.name;
+                    var small = document.createElement('small');
+                    small.textContent = [item.serialNumber ? 'S/N ' + item.serialNumber : '', item.modelNumber || '', item.category || ''].filter(Boolean).join('  |  ');
+                    b.appendChild(strong);
+                    b.appendChild(small);
+                    b.addEventListener('click', function () { choose(item); });
+                    results.appendChild(b);
+                });
+                results.hidden = false;
+            }
+            search.addEventListener('input', function () {
+                clearTimeout(timer);
+                var term = search.value.trim();
+                if (term.length < 2) { clearResults(); return; }
+                timer = setTimeout(function () {
+                    var mine = ++counter;
+                    fetch(searchUrl + '?term=' + encodeURIComponent(term), { credentials: 'same-origin' })
+                        .then(function (r) { return r.ok ? r.json() : []; })
+                        .then(function (items) { if (mine === counter) { closeAllResults(results); render(items); } })
+                        .catch(function () { if (mine === counter) clearResults(); });
+                }, 250);
+            });
+            line.querySelector('[data-clear]').addEventListener('click', function () {
+                hidden.value = '';
+                picked.classList.remove('is-visible');
+                box.style.display = '';
+                search.focus();
+            });
+        }
+
+        function prepare(line) {
+            if (line.dataset.ready) return;
+            line.dataset.ready = '1';
+            var n = ++uid;
+            line.querySelectorAll('[data-f]').forEach(function (c) {
+                c.id = 'ln' + n + '_' + c.dataset.f;
+                var holder = c.closest('.rf-field');
+                var label = holder && holder.querySelector('label');
+                if (label) label.htmlFor = c.id;
+            });
+            var pf = line.querySelector('[data-pickfield]');
+            if (pf) { pf.id = 'ln' + n + '_pick'; line.querySelector('[data-search]').id = 'ln' + n + '_search'; }
+            line.querySelector('[data-remove]').addEventListener('click', function () { line.remove(); renumber(); });
+            if (rep) wirePicker(line);
+        }
+
+        lineEls().forEach(prepare);
+        renumber();
+        addBtn.addEventListener('click', function () {
+            if (lineEls().length >= MAX) return;
+            var line = tpl.content.firstElementChild.cloneNode(true);
+            linesBox.appendChild(line);
+            prepare(line);
+            renumber();
+            var first = line.querySelector(rep ? '[data-search]' : '[data-f="Description"]');
+            if (first) first.focus();
+        });
+        document.addEventListener('click', function (e) { if (!e.target.closest('.rf-picker')) closeAllResults(null); });
+
+        function describe(line) {
+            if (rep) return line.querySelector('[data-picked-label]').textContent.trim();
+            var text = fieldOfLine(line, 'Description').value.trim() + ' x ' + (fieldOfLine(line, 'Quantity').value || '1');
+            var cat = fieldOfLine(line, 'CategoryId');
+            var extra = [];
+            if (cat.value) extra.push('Category: ' + cat.selectedOptions[0].textContent.trim());
+            if (fieldOfLine(line, 'Model').value.trim()) extra.push('Model: ' + fieldOfLine(line, 'Model').value.trim());
+            return extra.length ? text + '  (' + extra.join(', ') + ')' : text;
+        }
+
+        rf.initReview({
+            formId: 'rfForm', triggerId: 'rfReviewBtn', confirmFieldId: 'rfConfirmed', repeatFieldId: 'rfConfirmedRepeat', hasPrior: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HasPriorSubmission)),
+            validate: function () {
+                var ok = true;
+                if (picker) {
+                    ['CompanyId', 'DepartmentId', 'BranchId'].forEach(function (id) {
+                        if (!val(id)) { rf.showError(id, 'Please choose one.'); ok = false; }
+                    });
+                }
+                var seen = {};
+                lineEls().forEach(function (line) {
+                    if (rep) {
+                        var id = fieldOfLine(line, 'ReplacesItemId').value;
+                        var pf = line.querySelector('[data-pickfield]');
+                        if (!id) { rf.showError(pf.id, 'Pick the asset from the list.', line.querySelector('[data-search]').id); ok = false; }
+                        else if (seen[id]) { rf.showError(pf.id, 'This asset is already in the request.'); ok = false; }
+                        else seen[id] = true;
+                    } else {
+                        var d = fieldOfLine(line, 'Description');
+                        if (!d.value.trim()) { rf.showError(d.id, 'Tell us what you need.'); ok = false; }
+                        var qn = fieldOfLine(line, 'Quantity');
+                        var q = parseInt(qn.value, 10);
+                        if (!(q >= 1 && q <= 100)) { rf.showError(qn.id, 'Enter a quantity from 1 to 100.'); ok = false; }
+                    }
+                });
+                if (val('Justification').length < 10) {
+                    rf.showError('Justification', rep ? 'Explain what is wrong with the assets (at least 10 characters).' : 'Explain why you need the items (at least 10 characters).');
+                    ok = false;
+                }
+                return ok;
+            },
+            rows: function () {
+                var rows = [
+                    { label: 'Request type', value: rep ? 'Replacement' : 'New item' },
+                    { label: 'Requested by', value: rf.byId('rfWho').dataset.name },
+                    { label: 'Company / department / branch', value: where(), wide: true }
+                ];
+                var lines = lineEls();
+                lines.forEach(function (line, i) {
+                    var label = (rep ? 'Asset' : 'Item') + (lines.length > 1 ? ' ' + (i + 1) : '');
+                    rows.push({ label: rep ? label + ' to replace' : label, value: describe(line), wide: true });
+                });
+                rows.push({ label: rep ? 'What is wrong' : 'Reason', value: val('Justification'), wide: true });
+                return rows;
+            }
+        });
+    })();
+</script>
+}

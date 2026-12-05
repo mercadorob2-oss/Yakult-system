@@ -1,0 +1,71 @@
+@model Inventory.RequestPortal.Models.ViewModels.AssetRequestViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    Layout = null;
+    bool embedded = Context.Request.Query["embedded"] == "1";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Preview @Model.RequestNumber</title>
+    <link rel="stylesheet" href="~/css/asset-print.css" asp-append-version="true" />
+</head>
+<body class="preview-body @(embedded ? "is-embedded" : "")">
+    @if (!embedded)
+    {
+        <div class="toolbar">
+            <button type="button" class="primary" onclick="window.print()">Print or save as PDF</button>
+        </div>
+    }
+
+    @await Html.PartialAsync("_AssetPrintSheet", new AssetPrintSheetModel { Request = Model, Preview = true })
+
+    <script>
+        (function () {
+            // The sheet is laid out at A4 width (794px) and scaled down to fit the space it is shown in.
+            var sheet = document.querySelector('.sheet');
+            function fit() {
+                var w = document.documentElement.clientWidth;
+                var z = Math.min(1, (w - 12) / 794);
+                sheet.style.zoom = z;
+            }
+            fit();
+            window.addEventListener('resize', fit);
+
+            // While the signer draws or uploads a signature, the queue sends it here so it shows on the sheet
+            // before anything is saved.
+            window.addEventListener('message', function (e) {
+                if (e.origin !== location.origin) return;
+                var d = e.data;
+                if (!d || d.type !== 'asset-signature' || typeof d.role !== 'string') return;
+                var slot = document.querySelector('.sign[data-slot="' + d.role.replace(/[^a-z]/g, '') + '"]');
+                if (!slot) return;
+                var box = slot.querySelector('.sig-box'), name = slot.querySelector('.name'), date = slot.querySelector('.date');
+                var data = typeof d.dataUrl === 'string' && d.dataUrl.indexOf('data:') === 0 ? d.dataUrl : '';
+                box.innerHTML = '';
+                if (!data) {
+                    box.classList.add('is-empty');
+                    name.textContent = 'Awaiting signature'; name.classList.add('is-pending');
+                    date.textContent = '';
+                    return;
+                }
+                box.classList.remove('is-empty');
+                if (data.indexOf('data:application/pdf') === 0) {
+                    var span = document.createElement('span');
+                    span.style.cssText = 'font-size:.8rem;color:#5f6d7e;';
+                    span.textContent = 'Signed (PDF on file)';
+                    box.appendChild(span);
+                } else {
+                    var img = document.createElement('img');
+                    img.alt = 'Signature'; img.src = data;
+                    box.appendChild(img);
+                }
+                name.textContent = d.name || ''; name.classList.remove('is-pending');
+                date.textContent = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            });
+        })();
+    </script>
+</body>
+</html>

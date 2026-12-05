@@ -1,0 +1,252 @@
+@model AssetRequestDetail
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Request " + Model.RequestNumber;
+    var success = TempData["RequestFormsSuccess"] as string;
+    var error = TempData["RequestFormsError"] as string;
+    int step = AssetRequestStatus.ProgressStep(Model.Status);
+    bool ended = step == 0;
+    // A step with no row in the trail was skipped: the department Supervisor step when the requester is an approver
+    // or the department has none, the Manager step when the requester is a Manager.
+    bool supervisorSkipped = (Model.Status == AssetRequestStatus.PendingIT || Model.Status == AssetRequestStatus.PendingManager
+                              || Model.Status == AssetRequestStatus.PendingComptroller || Model.Status == AssetRequestStatus.Approved)
+                             && !Model.Steps.Any(s => s.Role == "Supervisor");
+    bool managerSkipped = (Model.Status == AssetRequestStatus.PendingComptroller || Model.Status == AssetRequestStatus.Approved)
+                          && !Model.Steps.Any(s => s.Role == "Manager");
+    bool Signed(string role) => Model.Steps.Any(s => s.Role == role && s.Decision == "Approved");
+
+    string StepClass(int n)
+    {
+        if (ended) return "";
+        if (n == 1 && supervisorSkipped) return "is-skipped";
+        if (n == 3 && managerSkipped) return "is-skipped";
+        if (Model.Status == AssetRequestStatus.Approved) return "is-done";
+        return n < step ? "is-done" : n == step ? "is-current" : "";
+    }
+    string StepNote(int n) => n switch
+    {
+        1 => supervisorSkipped ? "Not needed" : (Signed("Supervisor") ? "Signed" : ""),
+        2 => Signed("IT") ? "Signed" : "",
+        3 => managerSkipped ? "Not needed" : (Signed("Manager") ? "Signed" : ""),
+        4 => Signed("Comptroller") ? "Signed" : "",
+        _ => ""
+    };
+}
+<link rel="stylesheet" href="~/css/request-forms.css" asp-append-version="true" />
+
+<header class="faq-hero faq-hero--policy">
+    <div class="portal-container faq-hero__inner">
+        <div>
+            <nav class="rf-crumbs" aria-label="Breadcrumb">
+                <a asp-controller="RequestForms" asp-action="Index">Request Forms</a><span aria-hidden="true">/</span>
+                <span>@(Model.IsReplacement ? "Replacement" : "New item")</span><span aria-hidden="true">/</span>
+                <span aria-current="page">@Model.RequestNumber</span>
+            </nav>
+            <span class="portal-eyebrow">IT Forms &middot; @(Model.IsReplacement ? "Replacement" : "New item")</span>
+            <h1>@Model.RequestNumber</h1>
+            <p><span class="rf-pill rf-pill--@AssetRequestStatus.Tone(Model.Status)">@AssetRequestStatus.Display(Model.Status)</span></p>
+        </div>
+    </div>
+</header>
+
+<main class="rf-main">
+    <div class="portal-container rf-layout">
+        <div class="rf-stack">
+            @if (Model.AssetRequestId < 0)
+            {
+                @await Html.PartialAsync("_RequestFormsDemoBanner", "This is a sample request, shown in the " + AssetRequestStatus.Display(Model.Status).ToLowerInvariant() + " state. It does not exist in the database, so it cannot be changed.")
+            }
+
+            @if (!string.IsNullOrWhiteSpace(success))
+            {
+                <div class="rf-alert rf-alert--success" role="status">@success</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(error))
+            {
+                <div class="rf-alert rf-alert--error" role="alert">@error</div>
+            }
+
+            <div class="rf-card">
+                <header class="rf-section-heading" style="margin-bottom:8px;">
+                    <span aria-hidden="true">&#9679;</span>
+                    <div><h2>Progress</h2><p>Where your request is right now.</p></div>
+                </header>
+
+                @if (ended)
+                {
+                    <div class="rf-alert @(Model.Status == AssetRequestStatus.Rejected ? "rf-alert--error" : "rf-alert--info")" style="margin-bottom:0;">
+                        <span>
+                            This request was <strong>@Model.Status.ToLowerInvariant()</strong>@(Model.CompletedDate.HasValue ? " on " + PortalDisplayTime.Format(Model.CompletedDate) : "").
+                            @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
+                            {
+                                <span><br /><strong>Reason:</strong> @Model.RejectionReason</span>
+                            }
+                        </span>
+                    </div>
+                }
+                else
+                {
+                    <ol class="rf-stepper">
+                        <li data-step="1" class="@StepClass(1)">Supervisor approval<small>@StepNote(1)</small></li>
+                        <li data-step="2" class="@StepClass(2)">@(Model.IsReplacement ? "IT assessment" : "IT review")<small>@StepNote(2)</small></li>
+                        <li data-step="3" class="@StepClass(3)">Manager approval<small>@StepNote(3)</small></li>
+                        <li data-step="4" class="@StepClass(4)">Comptroller approval<small>@StepNote(4)</small></li>
+                        <li data-step="5" class="@(Model.Status == AssetRequestStatus.Approved ? "is-done" : "")">Approved<small>@(Model.Status == AssetRequestStatus.Approved && Model.CompletedDate.HasValue ? PortalDisplayTime.Format(Model.CompletedDate) : "")</small></li>
+                    </ol>
+                }
+            </div>
+
+            @if (Model.Fulfillment != null)
+            {
+                var fl = Model.Fulfillment;
+                <div class="rf-card" id="rfDelivery">
+                    <header class="rf-section-heading" style="margin-bottom:14px;"><span aria-hidden="true">&#9993;</span><div><h2>Delivery</h2><p>@fl.Headline</p></div></header>
+                    <div class="rf-delivery">
+                        <div><strong>@fl.Received of @fl.Required</strong><small>arrived at IT</small></div>
+                        <div><strong>@fl.Issued of @fl.Required</strong><small>handed over to you</small></div>
+                        @if (fl.ReplaceLines > 0)
+                        {
+                            <div><strong>@fl.Returned of @fl.ReplaceLines</strong><small>old assets taken back</small></div>
+                        }
+                    </div>
+                    @if (fl.IssuedUnits.Count > 0)
+                    {
+                        <table class="rf-table" style="margin-top:14px;">
+                            <thead><tr><th>Handed over</th><th>Serial number</th><th>Date</th></tr></thead>
+                            <tbody>
+                                @foreach (var u in fl.IssuedUnits)
+                                {
+                                    <tr><td>@u.ItemName</td><td>@(string.IsNullOrWhiteSpace(u.SerialNumber) ? "none" : u.SerialNumber)</td><td>@PortalDisplayTime.Format(u.IssuedAt)</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            }
+
+            <div class="rf-card rf-card--flush">
+                <div class="rf-card__head"><h2>Items</h2></div>
+                <div class="rf-table-wrap">
+                    <table class="rf-table">
+                        <thead>
+                            <tr>
+                                @if (Model.IsReplacement) { <th>Asset being replaced</th> }
+                                <th>You asked for</th>
+                                <th>Qty</th>
+                                <th>IT decided</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in Model.Lines)
+                            {
+                                <tr>
+                                    @if (Model.IsReplacement)
+                                    {
+                                        <td>
+                                            @if (!string.IsNullOrWhiteSpace(l.ReplacesName))
+                                            {
+                                                <strong>@l.ReplacesName</strong>
+                                                <div class="rf-muted">@(string.IsNullOrWhiteSpace(l.ReplacesSerialNumber) ? "" : "S/N " + l.ReplacesSerialNumber) @l.ReplacesModelNumber</div>
+                                            }
+                                            else
+                                            {
+                                                <span class="rf-muted">Described in your reason</span>
+                                            }
+                                        </td>
+                                    }
+                                    <td>
+                                        <strong>@l.RequestedDescription</strong>
+                                        @if (!string.IsNullOrWhiteSpace(l.CategoryName)) { <div class="rf-muted">@l.CategoryName</div> }
+                                        @if (!string.IsNullOrWhiteSpace(l.RequestedModel)) { <div class="rf-muted">Model @l.RequestedModel</div> }
+                                    </td>
+                                    <td>@l.RequestedQuantity</td>
+                                    <td>
+                                        @if (l.HasDecision)
+                                        {
+                                            <strong>@l.DecidedDescription</strong>
+                                            @if (!string.IsNullOrWhiteSpace(l.DecidedModel)) { <div class="rf-muted">Model @l.DecidedModel</div> }
+                                            <div class="rf-muted">Qty @l.DecidedQuantity</div>
+                                        }
+                                        else
+                                        {
+                                            <span class="rf-muted">Waiting for IT</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="rf-card">
+                <header class="rf-section-heading" style="margin-bottom:14px;"><span aria-hidden="true">?</span><div><h2>Your reason</h2></div></header>
+                <p style="margin:0; white-space:pre-wrap; color:#33415c;">@Model.Justification</p>
+            </div>
+
+            @if (Model.Assessments.Count > 0)
+            {
+                <div class="rf-card">
+                    <header class="rf-section-heading" style="margin-bottom:14px;"><span aria-hidden="true">IT</span><div><h2>IT assessment</h2></div></header>
+                    @foreach (var a in Model.Assessments)
+                    {
+                        <dl class="rf-dl">
+                            @if (!string.IsNullOrWhiteSpace(a.AssetName)) { <dt>Asset</dt><dd><strong>@a.AssetName</strong></dd> }
+                            <dt>Recommendation</dt><dd><strong>@a.Recommendation</strong></dd>
+                            @if (!string.IsNullOrWhiteSpace(a.ConditionName)) { <dt>Condition</dt><dd>@a.ConditionName</dd> }
+                            <dt>Findings</dt><dd>@a.Findings</dd>
+                            <dt>Assessed by</dt><dd>@a.AssessedByName, @PortalDisplayTime.Format(a.AssessedAt)</dd>
+                        </dl>
+                    }
+                </div>
+            }
+
+            @if (Model.Steps.Any(s => s.Decision != "Pending"))
+            {
+                <div class="rf-card">
+                    <header class="rf-section-heading" style="margin-bottom:14px;"><span aria-hidden="true">&#10003;</span><div><h2>Approvals</h2></div></header>
+                    <div class="rf-approvals">
+                        @foreach (var s in Model.Steps.Where(s => s.Decision != "Pending"))
+                        {
+                            <div class="rf-approval @(s.Decision == "Rejected" ? "rf-approval--bad" : "")">
+                                <span class="rf-approval__dot" aria-hidden="true">@(s.Decision == "Rejected" ? "x" : "\u2713")</span>
+                                <div>
+                                    <strong>@(s.Role switch { "IT" => "IT review", "Supervisor" => "Department Supervisor", _ => s.Role })</strong> &middot; @s.Decision
+                                    <div class="rf-muted">@s.ApproverName@(s.DecidedAt.HasValue ? ", " + PortalDisplayTime.Format(s.DecidedAt) : "")</div>
+                                    @if (!string.IsNullOrWhiteSpace(s.Remarks)) { <div style="margin-top:4px; white-space:pre-wrap;">@s.Remarks</div> }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <aside class="rf-side" aria-label="Request summary">
+            <span class="portal-eyebrow">Summary</span>
+            <h2>@Model.RequestNumber</h2>
+            <dl>
+                <div><dt>Requested by</dt><dd>@Model.RequesterName</dd></div>
+                <div><dt>Company</dt><dd>@(Model.CompanyName ?? "-")</dd></div>
+                <div><dt>Department</dt><dd>@(Model.DepartmentName ?? "-")</dd></div>
+                <div><dt>Branch</dt><dd>@(Model.BranchName ?? "-")</dd></div>
+                <div><dt>Submitted</dt><dd>@PortalDisplayTime.Format(Model.CreatedDate)</dd></div>
+            </dl>
+            @if (Model.CanCancel)
+            {
+                <div class="rf-tip" style="margin-bottom:14px;">You can cancel this request until IT signs its review.</div>
+                <form asp-controller="AssetRequest" asp-action="Cancel" asp-route-id="@Model.AssetRequestId" method="post"
+                      onsubmit="return confirm('Cancel request @Model.RequestNumber?');">
+                    <button type="submit" class="portal-button portal-button--outline" style="width:100%;">Cancel this request</button>
+                </form>
+            }
+            <div class="rf-side__links">
+                <a class="portal-button" asp-controller="RequestForms" asp-action="Index">Back to Request Forms</a>
+                @if (!Model.CanCancel)
+                {
+                    <a class="portal-button portal-button--outline" asp-controller="AssetRequest" asp-action="@(Model.IsReplacement ? "Replacement" : "NewItem")">Make another request</a>
+                }
+            </div>
+        </aside>
+    </div>
+</main>

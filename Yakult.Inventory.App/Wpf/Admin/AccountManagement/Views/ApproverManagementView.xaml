@@ -406,6 +406,7 @@
                 <DataGridTextColumn Header="Branch"        Binding="{Binding Branch}"         Width="120"/>
                 <DataGridTextColumn Header="Is Approver"   Binding="{Binding IsApprover}"     Width="90"/>
                 <DataGridTextColumn Header="System Role(s)" Binding="{Binding SystemRoles}"   Width="140"/>
+                <DataGridTextColumn Header="AD Account"    Binding="{Binding AdAccount}"     Width="180"/>
             </DataGrid.Columns>
         </DataGrid>
 

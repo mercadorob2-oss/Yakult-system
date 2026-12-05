@@ -8,6 +8,10 @@
     bool inRequestFulfillmentArea = requestFulfillmentControllers.Contains(currentController);
     bool inConsumableHub = currentController.Equals("ConsumableManagement", StringComparison.OrdinalIgnoreCase);
     bool inConsumableArea = inCartridgeArea || inRequestFulfillmentArea || inConsumableHub;
+    // Asset Requests have their own sidebar links (AssetRequestNav view component), so the
+    // cartridge request links below are not shown while the user is inside that section.
+    bool inAssetArea = currentController.Equals("AssetRequest", StringComparison.OrdinalIgnoreCase)
+                       || currentController.Equals("AssetManagement", StringComparison.OrdinalIgnoreCase);
 
     // On the Consumable Management hub itself, show both sub-areas' links (it's the picker
     // page for both). Inside a specific sub-area (e.g. Cartridge Exchange), only show that
@@ -51,6 +55,8 @@
                     <span>Back to Hub</span>
                 </a>
             </li>
+            @await Component.InvokeAsync("AssetRequestNav")
+            @await Component.InvokeAsync("AssetManagementNav")
             @if (inConsumableArea)
             {
                 <li>
@@ -116,7 +122,7 @@
                     </li>
                 }
             }
-            else
+            else if (!inAssetArea)
             {
                 @if (ViewBag.IsITDepartment == true)
                 {

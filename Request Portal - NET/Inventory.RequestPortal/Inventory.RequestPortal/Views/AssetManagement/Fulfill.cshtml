@@ -1,0 +1,353 @@
+@model FulfillmentDetailsViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    var req = Model.Request;
+    ViewData["Title"] = "Asset Management: " + req.RequestNumber;
+    ViewData["Subtitle"] = "Asset Management: " + req.RequestNumber;
+    string back = Model.Stage switch
+    {
+        FulfillmentStage.ToIssue => "issue",
+        FulfillmentStage.ToRetrieve => "retrieve",
+        _ => "receive"
+    };
+    int unitIndex = 0;
+    bool needsReceive = Model.Lines.Any(l => l.Remaining > 0);
+    bool canIssue = Model.InStockCount > 0;
+    int returnsLeft = Model.Lines.Count(l => l.IsReplacement && l.Return == null);
+    string requesterName = string.IsNullOrWhiteSpace(req.RequesterName) ? "Requester" : req.RequesterName;
+}
+<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+
+@await Html.PartialAsync("_MasterNav")
+@await Html.PartialAsync("_Header")
+
+<div class="content-padded" style="padding-top:.75rem;">
+    @await Html.PartialAsync("_Alerts")
+
+    <div class="mb-3">
+        <a asp-action="Queue" asp-route-queue="@back" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Back to the queue</a>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <h4 class="mb-0">@req.RequestNumber</h4>
+                <span class="badge @(req.IsReplacement ? "bg-warning text-dark" : "bg-primary")">@(req.IsReplacement ? "Replacement" : "New item")</span>
+                <span class="badge @FulfillmentStage.BadgeClass(Model.Stage)">@FulfillmentStage.Display(Model.Stage)</span>
+            </div>
+            <div class="row g-3 small">
+                <div class="col-md-4"><div class="text-muted">Requester</div><strong>@requesterName</strong><div>@req.RequesterPosition</div></div>
+                <div class="col-md-4"><div class="text-muted">Department, branch, company</div><strong>@req.DepartmentName</strong><div>@req.BranchName, @req.CompanyName</div></div>
+                <div class="col-md-4"><div class="text-muted">Approved</div><strong>@(req.CompletedDate.HasValue ? req.CompletedDate.Value.ToLocalTime().ToString("MMMM d, yyyy") : "")</strong></div>
+                <div class="col-12"><div class="text-muted">Reason</div><div style="white-space:pre-wrap;">@req.Justification</div></div>
+            </div>
+            <div class="row g-3 mt-1">
+                <div class="col-md-4">
+                    <div class="small text-muted">Received @Model.ReceivedUnits of @Model.RequiredUnits</div>
+                    <div class="progress" style="height:8px;"><div class="progress-bar bg-warning" style="width:@(Model.RequiredUnits == 0 ? 0 : 100 * Model.ReceivedUnits / Model.RequiredUnits)%"></div></div>
+                </div>
+                <div class="col-md-4">
+                    <div class="small text-muted">Issued @Model.IssuedUnits of @Model.RequiredUnits</div>
+                    <div class="progress" style="height:8px;"><div class="progress-bar bg-primary" style="width:@(Model.RequiredUnits == 0 ? 0 : 100 * Model.IssuedUnits / Model.RequiredUnits)%"></div></div>
+                </div>
+                @if (Model.Lines.Any(l => l.IsReplacement))
+                {
+                    int rl = Model.Lines.Count(l => l.IsReplacement), done = Model.Lines.Count(l => l.IsReplacement && l.Return != null);
+                    <div class="col-md-4">
+                        <div class="small text-muted">Old assets back @done of @rl</div>
+                        <div class="progress" style="height:8px;"><div class="progress-bar" style="width:@(100 * done / rl)%; background:#7c3aed;"></div></div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ───────────── The lines: what was approved, what has arrived and gone out ───────────── *@
+    @foreach (var line in Model.Lines.Select((l, i) => (l, i)))
+    {
+        var l = line.l;
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+                <strong>@(Model.Lines.Count > 1 ? $"{(req.IsReplacement ? "Asset" : "Item")} {line.i + 1}: " : "")@l.Description</strong>
+                <span class="text-muted">x @l.Quantity</span>
+                @if (!string.IsNullOrWhiteSpace(l.Model)) { <span class="small text-muted">Model @l.Model</span> }
+                @if (!string.IsNullOrWhiteSpace(l.CategoryName)) { <span class="small text-muted">| @l.CategoryName</span> }
+                <span class="ms-auto small text-muted">Received @l.Received/@l.Quantity &middot; Issued @l.Issued/@l.Quantity</span>
+            </div>
+            <div class="card-body">
+                @if (l.Units.Count > 0)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0" style="font-size:.88rem;">
+                            <thead><tr><th>Serial number</th><th>Item</th><th>Received</th><th>Status</th><th>Issued to</th><th>Set</th></tr></thead>
+                            <tbody>
+                                @foreach (var u in l.Units)
+                                {
+                                    <tr>
+                                        <td><strong>@(string.IsNullOrWhiteSpace(u.SerialNumber) ? "no serial" : u.SerialNumber)</strong></td>
+                                        <td>@u.ItemName<div class="small text-muted">@u.ModelNumber @(u.CreatedItem ? "" : "(already registered)")</div></td>
+                                        <td class="small">@u.ReceivedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")<div class="text-muted">@u.ReceivedByName</div></td>
+                                        <td><span class="badge @(u.IsIssued ? "bg-primary" : "bg-warning text-dark")">@(u.IsIssued ? "Issued" : "In stock")</span></td>
+                                        <td class="small">
+                                            @if (u.IsIssued)
+                                            {
+                                                <div>@(string.IsNullOrWhiteSpace(u.IssuedToName) ? u.IssuedToDepartment : u.IssuedToName)</div>
+                                                <div class="text-muted">Received by @u.ReceiverName@(u.HasSignature ? ", signed" : "")</div>
+                                                <div class="text-muted">@(u.IssuedAt.HasValue ? u.IssuedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt") : "")</div>
+                                            }
+                                        </td>
+                                        <td class="small">@u.SetCode</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted small">Nothing received yet.</div>
+                }
+
+                @if (l.IsReplacement)
+                {
+                    <div class="border-top mt-3 pt-3">
+                        <div class="small mb-2"><span class="text-muted">Asset being replaced:</span> <strong>@l.ReplacesName</strong>
+                            @if (!string.IsNullOrWhiteSpace(l.ReplacesSerial)) { <span class="text-muted"> S/N @l.ReplacesSerial</span> }
+                            @if (!string.IsNullOrWhiteSpace(l.ReplacesModel)) { <span class="text-muted"> Model @l.ReplacesModel</span> }
+                        </div>
+                        @if (l.Return != null)
+                        {
+                            <div class="alert alert-success py-2 small mb-0">
+                                <i class="bi bi-check-circle"></i>
+                                Old asset back on @l.Return.ReturnedAt.ToLocalTime().ToString("MMM d, yyyy"):
+                                <strong>@(l.Return.Decision == "Keep" ? "kept by IT" : l.Return.Decision == "Dispose" ? "disposed of" : "sold")</strong>
+                                @if (l.Return.SaleAmount.HasValue) { <span> for @l.Return.SaleAmount.Value.ToString("N2")@(string.IsNullOrWhiteSpace(l.Return.RecipientName) ? "" : " to " + l.Return.RecipientName)</span> }
+                                @if (!string.IsNullOrWhiteSpace(l.Return.ReturnedByName)) { <span> &middot; returned by @l.Return.ReturnedByName</span> }
+                                @if (!string.IsNullOrWhiteSpace(l.Return.Remarks)) { <span> &middot; @l.Return.Remarks</span> }
+                            </div>
+                        }
+                        else
+                        {
+                            <form asp-action="Return" method="post" class="return-form">
+                                <input type="hidden" name="AssetRequestId" value="@req.AssetRequestId" />
+                                <input type="hidden" name="AssetRequestItemId" value="@l.AssetRequestItemId" />
+                                <div class="fw-bold small mb-2">Take back the old asset</div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">What happens to it</label>
+                                        <select name="Decision" class="form-select form-select-sm return-decision">
+                                            <option value="Keep">Keep it in IT</option>
+                                            <option value="Dispose">Dispose of it</option>
+                                            <option value="Sell">Sell it</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Returned by</label>
+                                        <input type="text" name="ReturnedByName" class="form-control form-control-sm" maxlength="150" value="@requesterName" />
+                                    </div>
+                                    <div class="col-md-4 sale-field" hidden>
+                                        <label class="form-label small mb-1">Sold to</label>
+                                        <input type="text" name="RecipientName" class="form-control form-control-sm" maxlength="150" />
+                                    </div>
+                                    <div class="col-md-4 sale-field" hidden>
+                                        <label class="form-label small mb-1">Sale amount</label>
+                                        <input type="number" step="0.01" min="0" name="SaleAmount" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-md-8">
+                                        <label class="form-label small mb-1">Remarks (optional)</label>
+                                        <input type="text" name="Remarks" class="form-control form-control-sm" maxlength="500" />
+                                    </div>
+                                    <div class="col-12 dispose-note" hidden>
+                                        <div class="alert alert-warning py-2 small mb-0">
+                                            Disposing of or selling an asset archives it in the asset register and cannot be undone here.
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirmReturn(this.form);">Record the return</button>
+                                    </div>
+                                </div>
+                            </form>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @* ───────────── Receive ───────────── *@
+    @if (needsReceive)
+    {
+        <div class="card shadow-sm mb-3" style="border:2px solid #f59e0b;">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-box-arrow-in-down"></i> Receive units</div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    Tick each unit that arrived and enter its serial number. Each one is added to the inventory as a new item in stock.
+                    If IT already registered a unit in the desktop app, tick &ldquo;already registered&rdquo; and enter its serial number to use that item.
+                </p>
+                <form asp-action="Receive" method="post" id="receiveForm">
+                    <input type="hidden" name="AssetRequestId" value="@req.AssetRequestId" />
+                    @foreach (var l in Model.Lines.Where(x => x.Remaining > 0))
+                    {
+                        <div class="fw-bold small mt-3 mb-2">@l.Description <span class="text-muted fw-normal">(@l.Remaining more expected)</span></div>
+                        for (int n = 0; n < l.Remaining; n++)
+                        {
+                            int k = unitIndex++;
+                            <div class="border rounded p-2 mb-2 receive-row">
+                                <input type="hidden" name="Units[@k].AssetRequestItemId" value="@l.AssetRequestItemId" />
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-auto pb-1">
+                                        <div class="form-check">
+                                            <input class="form-check-input receive-tick" type="checkbox" name="Units[@k].Receive" value="true" id="rcv@(k)" />
+                                            <label class="form-check-label small" for="rcv@(k)">Arrived</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small mb-1">Serial number</label>
+                                        <input type="text" name="Units[@k].SerialNumber" class="form-control form-control-sm receive-serial" maxlength="100" autocomplete="off" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small mb-1">Category @(l.CategoryId.HasValue ? "" : "(required)")</label>
+                                        <select name="Units[@k].CategoryId" class="form-select form-select-sm">
+                                            <option value="">@(l.CategoryId.HasValue ? "Same as the request" : "Select...")</option>
+                                            @foreach (var c in Model.Categories)
+                                            {
+                                                <option value="@c.Id" selected="@(l.CategoryId == c.Id)">@c.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small mb-1">Amount (each)</label>
+                                        <input type="number" step="0.01" min="0" name="Units[@k].Amount" class="form-control form-control-sm" value="@(l.Quantity == 1 ? l.Amount?.ToString("0.00") : "")" />
+                                    </div>
+                                    <div class="col-auto pb-1">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="Units[@k].LinkExisting" value="true" id="lnk@(k)" />
+                                            <label class="form-check-label small" for="lnk@(k)">Already registered</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <details class="mt-2">
+                                    <summary class="small text-muted" style="cursor:pointer;">More details (name, model, warranty, fixed asset no., remarks)</summary>
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-md-4"><label class="form-label small mb-1">Item name</label><input type="text" name="Units[@k].Name" class="form-control form-control-sm" maxlength="400" placeholder="@l.Description" /></div>
+                                        <div class="col-md-3"><label class="form-label small mb-1">Model</label><input type="text" name="Units[@k].ModelNumber" class="form-control form-control-sm" maxlength="500" placeholder="@l.Model" /></div>
+                                        <div class="col-md-2"><label class="form-label small mb-1">Warranty (years)</label><input type="number" min="0" max="20" name="Units[@k].WarrantyYears" class="form-control form-control-sm" /></div>
+                                        <div class="col-md-3"><label class="form-label small mb-1">Fixed asset no.</label><input type="text" name="Units[@k].FixedAssetNumber" class="form-control form-control-sm" maxlength="400" /></div>
+                                        <div class="col-12"><label class="form-label small mb-1">Remarks</label><input type="text" name="Units[@k].Remarks" class="form-control form-control-sm" maxlength="500" /></div>
+                                    </div>
+                                </details>
+                            </div>
+                        }
+                    }
+                    <button type="submit" class="btn btn-success mt-2"><i class="bi bi-box-arrow-in-down"></i> Receive the ticked units</button>
+                </form>
+            </div>
+        </div>
+    }
+
+    @* ───────────── Issue ───────────── *@
+    @if (canIssue)
+    {
+        <div class="card shadow-sm mb-3" style="border:2px solid #3aa0e0;">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-box-arrow-up"></i> Issue units</div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    The receiver signs for what is handed over. The units go out together in one dispatched set, like a bulk deploy in the desktop app.
+                </p>
+                <form asp-action="Issue" method="post" id="issueForm">
+                    <input type="hidden" name="AssetRequestId" value="@req.AssetRequestId" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">Units to issue</label>
+                        @foreach (var l in Model.Lines)
+                        {
+                            foreach (var u in l.Units.Where(x => !x.IsIssued))
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="UnitIds" value="@u.UnitId" id="iss@(u.UnitId)" checked />
+                                    <label class="form-check-label" for="iss@(u.UnitId)">
+                                        <strong>@u.ItemName</strong> <span class="text-muted">S/N @(string.IsNullOrWhiteSpace(u.SerialNumber) ? "none" : u.SerialNumber)</span>
+                                    </label>
+                                </div>
+                            }
+                        }
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label class="form-label fw-bold small">Issue to</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="Target" value="person" id="tgtPerson" @(Model.RequesterEmpId.HasValue ? "checked" : "disabled") />
+                                <label class="form-check-label" for="tgtPerson">@requesterName (the requester)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="Target" value="department" id="tgtDept" @(Model.RequesterEmpId.HasValue ? "" : "checked") />
+                                <label class="form-check-label" for="tgtDept">The department: @req.DepartmentName, @req.BranchName</label>
+                            </div>
+                            @if (!Model.RequesterEmpId.HasValue)
+                            {
+                                <div class="small text-muted mt-1">The request came from a network account with no employee record, so it can only go to the department.</div>
+                            }
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small">Received by (name)</label>
+                            <input type="text" name="ReceiverName" class="form-control" maxlength="150" value="@requesterName" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small">Remarks (optional)</label>
+                            <input type="text" name="Remarks" class="form-control" maxlength="500" />
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning py-2 small">
+                        <i class="bi bi-exclamation-triangle"></i> The receiver must sign before anything is issued. Once issued it cannot be undone here.
+                    </div>
+                    @await Html.PartialAsync("~/Views/AssetRequest/_AssetSignaturePad.cshtml", new AssetSignaturePadModel
+                    {
+                        FormId = "issueForm",
+                        SignedByLabel = "Received by:",
+                        ActionPhrase = "before issuing",
+                        SignerFullName = requesterName,
+                        SignerPosition = req.RequesterPosition ?? string.Empty,
+                        SignerCompany = req.CompanyName ?? string.Empty
+                    })
+
+                    <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-box-arrow-up"></i> Issue the selected units</button>
+                </form>
+            </div>
+        </div>
+    }
+
+    @if (Model.Stage == FulfillmentStage.Completed)
+    {
+        <div class="alert alert-success"><i class="bi bi-check-circle-fill"></i> Everything on this request has been received, issued@(req.IsReplacement ? " and the old assets are back" : "").</div>
+    }
+
+    <details class="mb-4">
+        <summary class="small text-muted" style="cursor:pointer;">Show the approval trail and the request as it was approved</summary>
+        <div class="mt-3">
+            @await Html.PartialAsync("~/Views/AssetRequest/_AssetRequestSummary.cshtml", req)
+        </div>
+    </details>
+</div>
+
+<script>
+    // Ticking and typing: a serial number typed in a row means the unit arrived.
+    document.querySelectorAll('.receive-row').forEach(function (row) {
+        var tick = row.querySelector('.receive-tick'), serial = row.querySelector('.receive-serial');
+        serial.addEventListener('input', function () { if (serial.value.trim()) tick.checked = true; });
+    });
+    document.querySelectorAll('.return-form').forEach(function (form) {
+        var decision = form.querySelector('.return-decision');
+        function sync() {
+            form.querySelectorAll('.sale-field').forEach(function (f) { f.hidden = decision.value !== 'Sell'; });
+            form.querySelector('.dispose-note').hidden = decision.value === 'Keep';
+        }
+        decision.addEventListener('change', sync); sync();
+    });
+    function confirmReturn(form) {
+        var d = form.querySelector('.return-decision').value;
+        if (d === 'Keep') return true;
+        return confirm((d === 'Sell' ? 'Sell' : 'Dispose of') + ' this asset? It will be archived in the asset register.');
+    }
+</script>

@@ -1,0 +1,31 @@
+@* "View demo data" banner and switch for the asset request pages (developer accounts only). *@
+@{
+    bool demoOn = ViewBag.AssetDemo == true;
+    bool canDemo = ViewBag.CanAssetDemo == true;
+    string returnUrl = (Context.Request.Path + Context.Request.QueryString).ToString();
+}
+@if (demoOn)
+{
+    <div class="asset-demo-banner" role="status">
+        <span class="asset-demo-badge">DUMMY DATA</span>
+        <div class="asset-demo-text">
+            <strong>Demo data is on</strong>
+            <span>These are sample requests in every status. Nothing here is real, and nothing can be approved, rejected or saved.</span>
+        </div>
+        <form asp-controller="AssetRequest" asp-action="SetDemoMode" method="post">
+            <input type="hidden" name="enabled" value="false" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <button type="submit" class="btn btn-sm btn-outline-dark">Exit demo data</button>
+        </form>
+    </div>
+}
+else if (canDemo)
+{
+    <div class="asset-demo-switch">
+        <form asp-controller="AssetRequest" asp-action="SetDemoMode" method="post">
+            <input type="hidden" name="enabled" value="true" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-flask"></i> View demo data</button>
+        </form>
+    </div>
+}

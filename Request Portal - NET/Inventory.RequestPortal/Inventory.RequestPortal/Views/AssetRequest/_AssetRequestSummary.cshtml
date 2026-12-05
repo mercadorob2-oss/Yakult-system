@@ -1,0 +1,239 @@
+@model Inventory.RequestPortal.Models.ViewModels.AssetRequestViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    string DecisionBadge(string d) => d switch
+    {
+        "Approved" => "bg-success",
+        "Rejected" => "bg-danger",
+        _          => "bg-secondary"
+    };
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <strong style="font-size:1.1rem;">@Model.RequestNumber</strong>
+            <span class="badge @(Model.IsReplacement ? "bg-info text-dark" : "bg-primary") ms-2">@(Model.IsReplacement ? "Replacement" : "New item")</span>
+        </div>
+        <span class="badge @Model.StatusBadge" style="font-size:.85rem;">@Model.StatusDisplay</span>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="text-muted small">Requester</div>
+                <div class="fw-bold">@Model.RequesterName</div>
+                @if (!string.IsNullOrWhiteSpace(Model.RequesterPosition))
+                {
+                    <div class="small text-muted">@Model.RequesterPosition</div>
+                }
+                @if (Model.IsAdRequester)
+                {
+                    <div class="small text-muted">Network (AD) account@(string.IsNullOrWhiteSpace(Model.RequesterEmail) ? "" : " - " + Model.RequesterEmail)</div>
+                }
+            </div>
+            <div class="col-md-6">
+                <div class="text-muted small">Department / Branch / Company</div>
+                <div>@Model.DepartmentName</div>
+                <div class="small text-muted">@Model.BranchName, @Model.CompanyName</div>
+            </div>
+            <div class="col-md-6">
+                <div class="text-muted small">Submitted</div>
+                <div>@Model.CreatedDate.ToLocalTime().ToString("MMMM d, yyyy h:mm tt")</div>
+                @if (!string.IsNullOrWhiteSpace(Model.SubmittedByName))
+                {
+                    <div class="small text-muted">Entered by @Model.SubmittedByName</div>
+                }
+            </div>
+            @if (Model.CompletedDate.HasValue)
+            {
+                <div class="col-md-6">
+                    <div class="text-muted small">Completed</div>
+                    <div>@Model.CompletedDate.Value.ToLocalTime().ToString("MMMM d, yyyy h:mm tt")</div>
+                </div>
+            }
+            <div class="col-12">
+                <div class="text-muted small">Justification</div>
+                <div style="white-space:pre-wrap;">@Model.Justification</div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
+            {
+                <div class="col-12">
+                    <div class="alert alert-danger mb-0">
+                        <strong>Rejection reason:</strong> @Model.RejectionReason
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-bold">Items</div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    @if (Model.IsReplacement)
+                    {
+                        <th>Asset being replaced</th>
+                    }
+                    <th>Requested</th>
+                    <th class="text-center">Qty</th>
+                    <th>Decided by IT</th>
+                    <th class="text-center">Qty</th>
+                    <th class="text-end">Est. amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var i in Model.Items)
+                {
+                    <tr>
+                        @if (Model.IsReplacement)
+                        {
+                            <td>
+                                @if (i.ReplacesItemId.HasValue)
+                                {
+                                    <div class="fw-bold">@i.ReplacesItemName</div>
+                                    <div class="small text-muted">
+                                        @if (!string.IsNullOrWhiteSpace(i.ReplacesSerialNumber)) { <span>S/N @i.ReplacesSerialNumber</span> }
+                                        @if (!string.IsNullOrWhiteSpace(i.ReplacesModelNumber)) { <span> Model @i.ReplacesModelNumber</span> }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Not in the asset register</span>
+                                }
+                            </td>
+                        }
+                        <td>
+                            <div class="fw-bold">@i.RequestedDescription</div>
+                            @if (!string.IsNullOrWhiteSpace(i.RequestedCategoryName))
+                            {
+                                <div class="small text-muted">@i.RequestedCategoryName</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(i.RequestedModel))
+                            {
+                                <div class="small text-muted">Model @i.RequestedModel</div>
+                            }
+                        </td>
+                        <td class="text-center">@i.RequestedQuantity</td>
+                        @if (i.HasDecision)
+                        {
+                            <td>
+                                <div class="fw-bold">@i.DecidedDescription</div>
+                                @if (!string.IsNullOrWhiteSpace(i.DecidedModel))
+                                {
+                                    <div class="small text-muted">Model @i.DecidedModel</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(i.DecidedByName))
+                                {
+                                    <div class="small text-muted">by @i.DecidedByName</div>
+                                }
+                            </td>
+                            <td class="text-center">@i.DecidedQuantity</td>
+                            <td class="text-end">@(i.DecidedAmount.HasValue ? i.DecidedAmount.Value.ToString("N2") : "-")</td>
+                        }
+                        else
+                        {
+                            <td colspan="3" class="text-muted fst-italic">Waiting for IT review</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.Assessments.Count > 0)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-bold">IT assessment</div>
+        <div class="card-body">
+            @foreach (var a in Model.Assessments)
+            {
+                var assessed = Model.Items.FirstOrDefault(x => x.AssetRequestItemId == a.AssetRequestItemId);
+                <div class="row g-2 mb-3 pb-2 @(Model.Assessments.Count > 1 ? "border-bottom" : "")">
+                    @if (assessed != null && Model.Items.Count > 1)
+                    {
+                        <div class="col-12"><strong>@(assessed.ReplacesItemName ?? assessed.RequestedDescription)</strong>@if (!string.IsNullOrWhiteSpace(assessed.ReplacesSerialNumber)) { <span class="text-muted small"> S/N @assessed.ReplacesSerialNumber</span> }</div>
+                    }
+                    <div class="col-md-3">
+                        <div class="text-muted small">Recommendation</div>
+                        <span class="badge @(a.Recommendation == "REPLACE" ? "bg-success" : a.Recommendation == "REPAIR" ? "bg-warning text-dark" : "bg-secondary")">@a.Recommendation</span>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted small">Condition</div>
+                        <div>@(string.IsNullOrWhiteSpace(a.ConditionName) ? "-" : a.ConditionName)</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted small">Assessed by</div>
+                        <div>@a.AssessedByName <span class="text-muted small">@a.AssessedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</span></div>
+                    </div>
+                    <div class="col-12">
+                        <div class="text-muted small">Findings</div>
+                        <div style="white-space:pre-wrap;">@a.Findings</div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (Model.Approvals.Count > 0)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-bold">Approvals</div>
+        <div class="card-body">
+            <div class="row g-3">
+                @foreach (var p in Model.Approvals)
+                {
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong>@AssetStep.Label(p.ApprovalRole)</strong>
+                                <span class="badge @DecisionBadge(p.Decision)">@p.Decision</span>
+                            </div>
+                            @if (p.Decision == "Pending")
+                            {
+                                <div class="text-muted fst-italic small">Waiting</div>
+                            }
+                            else
+                            {
+                                @if (p.HasSignature && !string.IsNullOrEmpty(p.SignatureData))
+                                {
+                                    <div class="mb-2" style="min-height:56px;">
+                                        @if (p.SignatureSource == "upload" && p.SignatureData.StartsWith("data:application/pdf", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <embed src="@p.SignatureData" type="application/pdf" style="width:100%; height:140px;" />
+                                        }
+                                        else
+                                        {
+                                            <img src="@p.SignatureData" alt="Signature" style="max-height:64px; max-width:100%;" />
+                                        }
+                                    </div>
+                                }
+                                <div class="fw-bold">@p.ApproverName</div>
+                                @if (!string.IsNullOrWhiteSpace(p.ActedForName))
+                                {
+                                    <div class="small text-muted">Signing for @p.ActedForName</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(p.SignerPosition) || !string.IsNullOrWhiteSpace(p.SignerCompany))
+                                {
+                                    <div class="small text-muted">@p.SignerPosition@(string.IsNullOrWhiteSpace(p.SignerCompany) ? "" : " - " + p.SignerCompany)</div>
+                                }
+                                @if (p.DecidedAt.HasValue)
+                                {
+                                    <div class="small text-muted">@p.DecidedAt.Value.ToLocalTime().ToString("MMMM d, yyyy h:mm tt")</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(p.Remarks))
+                                {
+                                    <div class="small mt-1" style="white-space:pre-wrap;"><em>@p.Remarks</em></div>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
