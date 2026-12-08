@@ -208,6 +208,10 @@
 
 <script>
     var QUEUE_ROLE = '@Model.Role';
+    // Built by the server so they also work when the portal is hosted under a sub-folder.
+    var URL_PANEL   = '@Url.Action("DetailsPanel", "AssetRequest")';
+    var URL_PREVIEW = '@Url.Action("Preview", "AssetRequest")';
+    var URL_STATUS  = '@Url.Action("PendingStatus", "AssetRequest")';
     function isMobile() { return window.innerWidth < 768; }
 
     // ── Custom searchable dropdowns ──
@@ -282,7 +286,7 @@
     let lastSig = null;
 
     function previewUrl(embedded) {
-        return openId ? `/AssetRequest/Preview?id=${openId}${embedded ? '&embedded=1' : ''}` : null;
+        return openId ? `${URL_PREVIEW}?id=${openId}${embedded ? '&embedded=1' : ''}` : null;
     }
     function refreshPreview(force) {
         const pane = document.querySelector('.split-pane');
@@ -351,12 +355,14 @@
         if (mobile && pane) pane.classList.add('detail-open');
 
         try {
-            const resp = await fetch(`/AssetRequest/DetailsPanel?id=${id}&role=${encodeURIComponent(QUEUE_ROLE)}`, { credentials: 'same-origin' });
-            if (!resp.ok) {
-                panel.innerHTML = '<div class="alert alert-danger m-3">Failed to load. Please try again.</div>';
+            const resp = await fetch(`${URL_PANEL}?id=${id}&role=${encodeURIComponent(QUEUE_ROLE)}`, { credentials: 'same-origin' });
+            if (!resp.ok || resp.redirected) {
+                const why = resp.redirected ? 'Your session may have ended. Sign in again.' : `The server answered ${resp.status}.`;
+                panel.innerHTML = `<div class="alert alert-danger m-3">Failed to load. ${why} Please try again.</div>`;
                 return;
             }
             const html = await resp.text();
+            if (openId !== id) return;   // another request was clicked while this one loaded
             panel.innerHTML = mobile
                 ? `<button class="mobile-back-btn" onclick="showList()"><i class="bi bi-arrow-left"></i> Back</button>` + html
                 : html;
@@ -376,7 +382,7 @@
     // ── Real-time polling ──
     async function pollStatus() {
         try {
-            const resp = await fetch(`/AssetRequest/PendingStatus?role=${encodeURIComponent(QUEUE_ROLE)}`, { credentials: 'same-origin' });
+            const resp = await fetch(`${URL_STATUS}?role=${encodeURIComponent(QUEUE_ROLE)}`, { credentials: 'same-origin' });
             if (!resp.ok) return;
             const fresh = await resp.json();
             const freshIds = new Set(fresh.map(f => f.requestId));

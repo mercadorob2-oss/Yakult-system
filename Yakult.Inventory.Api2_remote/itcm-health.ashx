@@ -18,7 +18,7 @@ public class ItcmHealthHandler : IHttpHandler
 
         c.Response.ContentType = "application/json";
 
-        var result = new
+        object result = new
         {
             success = true,
             generatedUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
@@ -176,9 +176,9 @@ FROM dbo.CallTicket", con))
                         pendingTickets,
                         criticalTickets,
                         lastEmailStatus,
-                        lastEmailTimeUtc = lastEmailTime?.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                        lastEmailTimeUtc = lastEmailTime.HasValue ? lastEmailTime.Value.ToString("yyyy-MM-ddTHH:mm:ssZ") : null,
                         schedulerHeartbeatDetected = hasHeartbeat,
-                        lastSchedulerActivityUtc = lastHeartbeat?.ToString("yyyy-MM-ddTHH:mm:ssZ")
+                        lastSchedulerActivityUtc = lastHeartbeat.HasValue ? lastHeartbeat.Value.ToString("yyyy-MM-ddTHH:mm:ssZ") : null
                     },
                     version = new
                     {

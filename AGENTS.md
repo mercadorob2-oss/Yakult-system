@@ -631,3 +631,16 @@ The fix applied on 2026-11-10 is a folder-specific file-screen exception at `E:\
 Double-clicking `Publish-DesktopInstaller.cmd` automatically selects the highest numeric completed build under `artifacts\desktop-releases` and verifies its signed `latest.json` against the installer. Do not reintroduce mandatory installer-path/version prompts. Saved build release notes are preserved. Repeating an unchanged published release reports "already published" without rewriting the feed; automatic discovery never downgrades a newer feed. Explicit `-InstallerPath`/`-Version` overrides and read-only `-WhatIf` previews remain supported.
 
 The publish CMD launcher clears inherited `PSModulePath` within `setlocal` before starting Windows PowerShell. Without this isolation, launching it through PowerShell 7 can make Windows PowerShell load incompatible modules and report that `Get-FileHash` does not exist.
+
+## API2 `.ashx` handlers are compiled as C# 5
+
+The `Yakult.Inventory.Api2_remote` site has no `<system.codedom>` Roslyn provider in `Web.config` and no `bin\roslyn` folder on the server. IIS therefore compiles every `.ashx` with the legacy .NET Framework `csc.exe`, which only supports C# 5. Any C# 6+ syntax in a handler makes that handler fail to compile and return HTTP 500 "Compilation Error" on every request. The desktop calls `HttpClient.GetStringAsync`, which throws a generic `Response status code does not indicate success: 500 (Internal Server Error)` and discards the ASP.NET error page, so the real cause is invisible in the app.
+
+Avoid in `.ashx` files: null-conditional `?.`, string interpolation `$"..."`, exception filters `catch (Exception ex) when (...)`, and object index initializers like `new JObject { ["key"] = value }`. Also do not assign a differently shaped anonymous type to a `var` first inferred as another anonymous type (CS0029) - declare it as `object`.
+
+Fixed and deployed 2026-12-08 to the site at `192.168.100.186:7014` (four handlers, backups left beside them):
+- `mobile-claim.ashx`, `mobile-cancel.ashx` - index initializer
+- `call-set-escalation-override.ashx` - `?.` and exception filter
+- `itcm-health.ashx` - `?.` and anonymous-type reassignment
+
+The long-term fix is to deploy `packages\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.4.1.0\tools\Roslyn-4.1.0` to `bin\roslyn` and add the matching `<system.codedom>` block to `Web.config`, but that must be validated as a whole-site change because a broken compiler path breaks every handler at once.

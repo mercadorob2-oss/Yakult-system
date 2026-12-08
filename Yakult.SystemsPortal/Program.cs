@@ -61,6 +61,8 @@ builder.Services.AddScoped<IHelpItNotificationService, HelpItNotificationService
 builder.Services.AddScoped<IAssetRequestRepository, AssetRequestRepository>();
 builder.Services.AddScoped<IRequesterResolver, RequesterResolver>();
 builder.Services.AddScoped<IRequestFormsNotificationService, RequestFormsNotificationService>();
+builder.Services.AddScoped<IApproverMailTransport, HelpItApproverMailTransport>();
+builder.Services.AddScoped<IAssetApproverEmailService, AssetApproverEmailService>();
 builder.Services.AddScoped<IConnectionPageAccessGate, ConnectionPageAccessGate>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

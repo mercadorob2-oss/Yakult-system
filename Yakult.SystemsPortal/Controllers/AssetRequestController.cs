@@ -20,6 +20,7 @@ public sealed class AssetRequestController : Controller
     private readonly IRequesterResolver _requesters;
     private readonly IHelpItRepository _helpIt;
     private readonly IRequestFormsNotificationService _mail;
+    private readonly IAssetApproverEmailService _approverMail;
     private readonly IDemoModeService _demo;
     private readonly ILogger<AssetRequestController> _logger;
 
@@ -31,10 +32,12 @@ public sealed class AssetRequestController : Controller
         IRequesterResolver requesters,
         IHelpItRepository helpIt,
         IRequestFormsNotificationService mail,
+        IAssetApproverEmailService approverMail,
         IDemoModeService demo,
         ILogger<AssetRequestController> logger)
     {
         _mail = mail;
+        _approverMail = approverMail;
         _demo = demo;
         _repository = repository;
         _requesters = requesters;
@@ -227,6 +230,9 @@ public sealed class AssetRequestController : Controller
             {
                 // IT only receives the request after the department Supervisor has signed it.
                 await _repository.NotifySupervisorsAsync(id, number, requester.Name, summary);
+                await _approverMail.NotifySupervisorsAsync(id, number, requester.Name,
+                    string.Join(", ", new[] { requester.DepartmentName, requester.BranchName }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    summary, isReplacement);
                 mail = new(true, "Your department Supervisor has been notified in the Request Portal. IT receives the request after they sign.");
             }
             else

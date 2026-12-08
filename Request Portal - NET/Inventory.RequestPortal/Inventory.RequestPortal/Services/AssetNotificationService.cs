@@ -8,6 +8,7 @@ namespace Inventory.RequestPortal.Services
     public static class AssetNotificationType
     {
         public const string Prefix             = "ASSET_";
+        public const string PendingSupervisor  = "ASSET_PENDING_SUPERVISOR";
         public const string PendingIT          = "ASSET_PENDING_IT";
         public const string PendingManager     = "ASSET_PENDING_MANAGER";
         public const string PendingComptroller = "ASSET_PENDING_COMPTROLLER";
@@ -35,17 +36,20 @@ namespace Inventory.RequestPortal.Services
         private readonly IAssetRequestWebRepository _repo;
         private readonly INotificationService _notifications;
         private readonly IAssetManagementGate _gate;
+        private readonly IAssetEmailService _email;
         private readonly ILogger<AssetNotificationService> _logger;
 
         public AssetNotificationService(
             IAssetRequestWebRepository repo,
             INotificationService notifications,
             IAssetManagementGate gate,
+            IAssetEmailService email,
             ILogger<AssetNotificationService> logger)
         {
             _repo = repo;
             _notifications = notifications;
             _gate = gate;
+            _email = email;
             _logger = logger;
         }
 
@@ -85,7 +89,8 @@ namespace Inventory.RequestPortal.Services
                     case AssetRequestStatus.PendingIT:
                         await NotifyRoleAsync(AssetRole.IT, request, AssetNotificationType.PendingIT,
                             $"Asset request {number} is ready for IT review",
-                            $"{who} requested: {summary}. The department Supervisor has approved it.");
+                            $"{who} requested: {summary}. The department Supervisor has approved it.",
+                            actedByName);
                         await NotifyRequesterAsync(request, AssetNotificationType.PendingIT,
                             $"Asset request {number} approved by your Supervisor",
                             "Your Supervisor approved your request. It is now with IT for review.");
@@ -94,7 +99,8 @@ namespace Inventory.RequestPortal.Services
                     case AssetRequestStatus.PendingManager:
                         await NotifyRoleAsync(AssetRole.Manager, request, AssetNotificationType.PendingManager,
                             $"Asset request {number} needs your approval",
-                            $"{who} requested: {summary}. IT has reviewed and signed it. It is waiting for Manager approval.");
+                            $"{who} requested: {summary}. IT has reviewed and signed it. It is waiting for Manager approval.",
+                            actedByName);
                         await NotifyRequesterAsync(request, AssetNotificationType.PendingManager,
                             $"Asset request {number} reviewed by IT",
                             "IT has reviewed your request. It is now waiting for Manager approval.");
@@ -103,7 +109,8 @@ namespace Inventory.RequestPortal.Services
                     case AssetRequestStatus.PendingComptroller:
                         await NotifyRoleAsync(AssetRole.Comptroller, request, AssetNotificationType.PendingComptroller,
                             $"Asset request {number} needs your approval",
-                            $"{who} requested: {summary}. It is waiting for Comptroller approval.");
+                            $"{who} requested: {summary}. It is waiting for Comptroller approval.",
+                            actedByName);
                         await NotifyRequesterAsync(request, AssetNotificationType.PendingComptroller,
                             $"Asset request {number} is with the Comptroller",
                             "Your request has moved to the Comptroller for the final approval.");
@@ -114,7 +121,8 @@ namespace Inventory.RequestPortal.Services
                         if (_gate.Enabled)
                             await NotifyRoleAsync(AssetRole.ITStaff, request, AssetNotificationType.FulfillReady,
                                 $"Asset request {number} is approved",
-                                $"{who} requested: {summary}. It is approved and ready to receive in Asset Management.");
+                                $"{who} requested: {summary}. It is approved and ready to receive in Asset Management.",
+                                actedByName);
                         await NotifyRequesterAsync(request, AssetNotificationType.Approved,
                             $"Asset request {number} approved",
                             $"Your request for {summary} has been approved at every step, ending with the Comptroller.");
@@ -123,7 +131,9 @@ namespace Inventory.RequestPortal.Services
                     case AssetRequestStatus.Rejected:
                         await NotifyRequesterAsync(request, AssetNotificationType.Rejected,
                             $"Asset request {number} rejected",
-                            $"Your request was rejected by {actedByName}. Open the request to see the reason.");
+                            $"Your request was rejected by {actedByName}. Open the request to see the reason.",
+                            actedByName: actedByName,
+                            email: true);
                         break;
                 }
             }
@@ -133,9 +143,11 @@ namespace Inventory.RequestPortal.Services
             }
         }
 
-        private async Task NotifyRoleAsync(string role, AssetRequestViewModel request, string type, string title, string message)
+        private async Task NotifyRoleAsync(
+            string role, AssetRequestViewModel request, string type, string title, string message, string actedByName)
         {
             var userIds = await _repo.GetRoleUserIdsAsync(role, request.ComId, request.BranchId, request.DepartmentId);
+            var notified = new List<int>();
             foreach (var userId in userIds.Distinct())
             {
                 // Never notify the requester about approving their own request.
@@ -153,10 +165,17 @@ namespace Inventory.RequestPortal.Services
                     NotificationType = type,
                     ReferenceId = request.AssetRequestId
                 });
+                notified.Add(userId);
             }
-        }
 
-        private async Task NotifyRequesterAsync(AssetRequestViewModel request, string type, string title, string message)
+            // The same people get an email with a link, when the administrator has switched email on.
+            var content = AssetEmailWording.Build(type, request, actedByName);
+            if (content != null)
+                await _email.SendAsync(new AssetEmailMessage { UserIds = notified, Kind = type, Content = content, Request = request });
+        }
+        private async Task NotifyRequesterAsync(
+            AssetRequestViewModel request, string type, string title, string message,
+            string actedByName = "", bool email = false)
         {
             if (!request.RequesterEmpId.HasValue)
             {
@@ -179,6 +198,16 @@ namespace Inventory.RequestPortal.Services
                 NotificationType = type,
                 ReferenceId = request.AssetRequestId
             });
+
+            if (email)
+            {
+                var content = AssetEmailWording.Build(type, request, actedByName);
+                if (content != null)
+                    await _email.SendAsync(new AssetEmailMessage { UserIds = new[] { userId.Value }, Kind = type, Content = content, Request = request });
+            }
         }
     }
 }
+
+
+

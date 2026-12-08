@@ -50,7 +50,8 @@ public sealed class RequestFormsNotificationService(
             using var smtp = new SmtpClient(server, settings.GetValue("SmtpPort", 587))
             {
                 EnableSsl = settings.GetValue("UseSsl", true),
-                UseDefaultCredentials = false
+                UseDefaultCredentials = false,
+                Timeout = 15000
             };
             if (!string.IsNullOrWhiteSpace(settings["Username"]))
                 smtp.Credentials = new NetworkCredential(settings["Username"], settings["Password"]);

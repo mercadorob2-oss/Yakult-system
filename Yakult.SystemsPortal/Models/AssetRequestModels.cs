@@ -378,3 +378,12 @@ public static class RequestFormCatalog
 
     public static int FormCount => Groups.Sum(g => g.Forms.Count);
 }
+/// <summary>One person an asset request email can go to, and where it would be sent.</summary>
+public sealed class AssetEmailRecipient
+{
+    public int UserId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Address { get; set; }
+    /// <summary>Own (the employee's email), Branch (a shared branch mailbox) or None.</summary>
+    public string Source { get; set; } = "None";
+}

@@ -126,6 +126,10 @@
                                 @if (!string.IsNullOrWhiteSpace(l.Return.Remarks)) { <span> &middot; @l.Return.Remarks</span> }
                             </div>
                         }
+                        else if (!l.Units.Any(u => u.IsIssued))
+                        {
+                            <div class="text-muted small"><i class="bi bi-hourglass-split"></i> Issue the replacement first, then take the old asset back.</div>
+                        }
                         else
                         {
                             <form asp-action="Return" method="post" class="return-form">

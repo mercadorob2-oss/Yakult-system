@@ -57,6 +57,7 @@ namespace Inventory.RequestPortal.Controllers
                                       && !string.IsNullOrWhiteSpace(user.EmployeePosition)
                                       && CartridgeApproverPositions.Contains(user.EmployeePosition.Trim());
             ViewBag.IsDeveloper     = user?.IsDeveloper ?? false;
+            ViewBag.IsAdmin         = user?.IsAdmin ?? false;
             ViewBag.IsITStaff       = user?.IsITStaff ?? false;
             ViewBag.IsITDepartment  = user?.IsITDepartment ?? false;
             ViewBag.AssetDemo       = _demo.IsEnabled;

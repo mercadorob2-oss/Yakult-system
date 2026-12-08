@@ -126,6 +126,9 @@ builder.Services.AddScoped<ISendNotificationsRepository, SendNotificationsReposi
 builder.Services.AddScoped<IAssetRequestWebRepository, AssetRequestWebRepository>();
 builder.Services.AddScoped<IAssetAccessService, AssetAccessService>();
 builder.Services.AddScoped<IAssetNotificationService, AssetNotificationService>();
+builder.Services.AddScoped<IAssetMailTransport, SmtpAssetMailTransport>();
+builder.Services.AddScoped<IAssetEmailRepository, AssetEmailRepository>();
+builder.Services.AddScoped<IAssetEmailService, AssetEmailService>();
 builder.Services.AddScoped<IAssetDemoService, AssetDemoService>();
 builder.Services.AddScoped<IAssetManagementRepository, AssetManagementRepository>();
 builder.Services.AddScoped<IAssetManagementGate, AssetManagementGate>();

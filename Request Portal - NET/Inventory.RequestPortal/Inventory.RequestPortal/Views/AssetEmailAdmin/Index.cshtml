@@ -1,0 +1,121 @@
+@model AssetEmailOverviewViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    ViewData["Title"] = "Email Notifications";
+    ViewData["Tab"] = "overview";
+}
+<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+
+@await Html.PartialAsync("_MasterNav")
+@await Html.PartialAsync("_Header")
+
+<div class="content-padded" style="padding-top:1rem;">
+    @await Html.PartialAsync("_Alerts")
+
+    @if (!Model.Ready)
+    {
+        <div class="alert alert-warning">
+            The email settings and log are stored in the database, and the tables are not there yet. Ask the database administrator to run
+            <code>Migration_AssetEmail_CreateTables.sql</code>. Until then the on/off switch follows the <code>AssetEmail:Enabled</code> setting
+            (currently <strong>@(Model.ConfigEnabled ? "on" : "off")</strong>) and nothing is logged.
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Email to approvers</h6>
+                    <div class="d-flex align-items-center gap-3 mb-2">
+                        <span class="badge fs-6 @(Model.Enabled ? "bg-success" : "bg-secondary")">@(Model.Enabled ? "ON" : "OFF")</span>
+                        <span class="small text-muted">
+                            @if (Model.EnabledSetting.HasValue) { <text>Set on this page.</text> }
+                            else { <text>Not set on this page yet. Following the <code>AssetEmail:Enabled</code> setting.</text> }
+                        </span>
+                    </div>
+                    <p class="small mb-3">
+                        When it is on, the Supervisor, IT, Manager and Comptroller are emailed the moment a request reaches them, with a button that opens it.
+                        The bell notification is sent either way. The IT support mailbox email for requests that skip the Supervisor step is separate and is not controlled by this switch.
+                    </p>
+                    <form asp-action="SetEnabled" method="post" class="d-inline">
+                        <input type="hidden" name="enabled" value="@(Model.Enabled ? "false" : "true")" />
+                        @if (Model.Enabled)
+                        {
+                            <button type="submit" class="btn btn-outline-secondary" onclick="return confirm('Switch email notifications OFF?');">Switch off</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="btn btn-danger" @(Model.Ready && Model.SmtpConfigured ? "" : "disabled")
+                                    onclick="return confirm('Switch email notifications ON? Approvers will start receiving emails.');">Switch on</button>
+                        }
+                    </form>
+                    @if (!Model.SmtpConfigured)
+                    {
+                        <div class="small text-danger mt-2"><i class="bi bi-exclamation-triangle"></i> The <code>Smtp</code> section (Host and From) is not set in this portal's settings, so email cannot be switched on.</div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Mail setup</h6>
+                    <table class="table table-sm mb-2" style="font-size:.9rem;">
+                        <tr><td class="text-muted">Mail server (Smtp)</td><td>@(Model.SmtpConfigured ? "Configured" : "Not configured")</td></tr>
+                        <tr><td class="text-muted">Links in emails open</td><td>@(string.IsNullOrWhiteSpace(Model.BaseUrl) ? "BaseUrl is not set, so emails have no button" : Model.BaseUrl)</td></tr>
+                        <tr><td class="text-muted">All portals, last 7 days</td><td>@Model.Summary.Sent sent, @Model.Summary.Failed failed, @Model.Summary.Skipped skipped</td></tr>
+                        <tr><td class="text-muted">Systems Portal, last 7 days</td><td>@Model.SystemsPortal.Sent sent, @Model.SystemsPortal.Failed failed, @Model.SystemsPortal.Skipped skipped</td></tr>
+                    </table>
+                    @if (Model.SystemsPortal.LastStatus == "Failed")
+                    {
+                        <div class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> The last Systems Portal email failed (@(Model.SystemsPortal.LastAt?.ToLocalTime().ToString("d MMM HH:mm"))). Reason: @Model.SystemsPortal.LastDetail</div>
+                    }
+                    <a asp-action="Preview" class="btn btn-sm btn-outline-secondary">Preview and send a test</a>
+                    <a asp-action="Log" class="btn btn-sm btn-outline-secondary">Open the log</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h5 class="mb-1">Approvers and where their email goes</h5>
+    <p class="text-muted small">Everyone who can be asked to act on an asset request, and where an email to them would go. A person with no address gets only the bell notification.</p>
+
+    <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+        <a asp-action="Index" asp-route-filter="all" class="btn btn-sm @(Model.Filter == "all" ? "btn-dark" : "btn-outline-dark")">Everyone (@Model.TotalPeople)</a>
+        <a asp-action="Index" asp-route-filter="missing" class="btn btn-sm @(Model.Filter == "missing" ? "btn-danger" : "btn-outline-danger")">No address (@Model.NoAddress)</a>
+        <a asp-action="Index" asp-route-filter="branch" class="btn btn-sm @(Model.Filter == "branch" ? "btn-warning" : "btn-outline-warning")">Branch mailbox only (@Model.BranchAddress)</a>
+        <span class="small text-muted ms-2">Own address: @Model.OwnAddress</span>
+    </div>
+
+    @if (Model.People.Count == 0)
+    {
+        <div class="card shadow-sm"><div class="card-body text-center text-muted py-4">No one in this list.</div></div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size:.88rem;">
+                    <thead style="background:#f1f5f9;"><tr><th>Name</th><th>Position</th><th>Department</th><th>Branch</th><th>Asked to act as</th><th>Email goes to</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Model.People)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@p.Name</td>
+                                <td>@p.Position</td>
+                                <td>@p.Department</td>
+                                <td>@p.Branch</td>
+                                <td>@p.Roles</td>
+                                <td>
+                                    @if (p.Source == "Own") { <span>@p.Address</span> }
+                                    else if (p.Source == "Branch") { <span class="text-warning-emphasis">@p.Address</span> <span class="badge bg-warning text-dark">branch mailbox</span> }
+                                    else { <span class="badge bg-danger">no address on file</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

@@ -109,7 +109,12 @@ public class MobileCancelHandler : IHttpHandler
             if (token.Type == JTokenType.String)
             {
                 var serial = token.ToString().Trim();
-                if (!string.IsNullOrWhiteSpace(serial)) normalized.Add(new JObject { ["serialNumber"] = serial });
+                if (!string.IsNullOrWhiteSpace(serial))
+                {
+                    var normalizedItem = new JObject();
+                    normalizedItem["serialNumber"] = serial;
+                    normalized.Add(normalizedItem);
+                }
                 continue;
             }
             var obj = token as JObject;

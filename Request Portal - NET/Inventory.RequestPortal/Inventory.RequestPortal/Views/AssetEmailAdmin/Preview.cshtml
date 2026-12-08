@@ -1,0 +1,58 @@
+@model AssetEmailPreviewViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    ViewData["Title"] = "Preview and test";
+    ViewData["Tab"] = "preview";
+}
+<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+
+@await Html.PartialAsync("_MasterNav")
+@await Html.PartialAsync("_Header")
+
+<div class="content-padded" style="padding-top:1rem;">
+    @await Html.PartialAsync("_Alerts")
+
+    <p class="text-muted small">These are the emails people receive, filled with made-up data (Maria Santos, AR-00123). Nothing here is real, and nobody is emailed by looking at this page.</p>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h6 class="mb-2">Send a test email</h6>
+            <form asp-action="SendTest" method="post" class="row g-2 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label class="form-label small mb-1">Which email</label>
+                    <select name="kind" class="form-select">
+                        @foreach (var i in Model.Items) { <option value="@i.Kind">@i.Label</option> }
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">Send it to</label>
+                    <input type="email" name="address" class="form-control" maxlength="255" required placeholder="your.name@yakult.ph" />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-danger" @(Model.SmtpConfigured ? "" : "disabled")>Send test</button>
+                </div>
+            </form>
+            @if (!Model.SmtpConfigured)
+            {
+                <div class="small text-danger mt-2"><i class="bi bi-exclamation-triangle"></i> The <code>Smtp</code> section (Host and From) is not set in this portal's settings, so a test cannot be sent.</div>
+            }
+            else
+            {
+                <div class="small text-muted mt-2">The subject starts with [TEST]. The send, or the reason it failed, is written to the Email log. This works even while email notifications are off.</div>
+            }
+        </div>
+    </div>
+
+    @foreach (var i in Model.Items)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <div class="fw-bold">@i.Label</div>
+                <div class="small text-muted">Subject: @i.Subject</div>
+            </div>
+            <div class="card-body p-0" style="background:#f3f4f6;">
+                <iframe src="@Url.Action("PreviewHtml", "AssetEmailAdmin", new { kind = i.Kind })" title="@i.Label" style="width:100%; height:430px; border:0;" loading="lazy"></iframe>
+            </div>
+        </div>
+    }
+</div>
