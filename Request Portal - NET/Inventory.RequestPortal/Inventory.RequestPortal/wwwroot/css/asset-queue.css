@@ -237,3 +237,11 @@
 @media (max-width: 991.98px) {
     .split-pane.preview-open .split-preview, .preview-tab { display: none !important; }
 }
+/* On a medium window the preview would squeeze the detail panel to a sliver, so it floats over the detail panel instead. */
+@media (min-width: 992px) and (max-width: 1399.98px) {
+    .split-pane.preview-open .split-preview {
+        position: absolute; top: 0; right: 0; bottom: 0; z-index: 6;
+        flex: none; width: 480px; max-width: 60%;
+        box-shadow: -8px 0 18px rgba(0, 0, 0, .18);
+    }
+}

@@ -1,0 +1,78 @@
+@model AssetEmailLogViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    ViewData["Title"] = "Email log";
+    ViewData["Tab"] = "log";
+}
+<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+
+@await Html.PartialAsync("_MasterNav")
+@await Html.PartialAsync("_Header")
+
+<div class="content-padded" style="padding-top:1rem;">
+    @await Html.PartialAsync("_Alerts")
+
+    @if (!Model.Ready)
+    {
+        <div class="alert alert-warning">The log is stored in the database and the table is not there yet. Ask the database administrator to run <code>Migration_AssetEmail_CreateTables.sql</code>.</div>
+    }
+    else
+    {
+        <form method="get" asp-action="Log" class="row g-2 mb-3 align-items-end">
+            <div class="col-12 col-md-5">
+                <label class="form-label small mb-1">Search</label>
+                <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Request no., person, address, subject or reason..." />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Result</label>
+                <select name="status" class="form-select">
+                    <option value="">All</option>
+                    <option value="Sent" selected="@(Model.Status == "Sent")">Sent</option>
+                    <option value="Failed" selected="@(Model.Status == "Failed")">Failed</option>
+                    <option value="Skipped" selected="@(Model.Status == "Skipped")">Skipped</option>
+                </select>
+            </div>
+            <div class="col-auto"><button type="submit" class="btn btn-danger">Filter</button></div>
+        </form>
+
+        @if (Model.Rows.Count == 0)
+        {
+            <div class="card shadow-sm"><div class="card-body text-center text-muted py-5">No emails in the log yet.</div></div>
+        }
+        else
+        {
+            <div class="card shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:.85rem;">
+                        <thead style="background:#f1f5f9;"><tr><th>When</th><th>Request</th><th>Email</th><th>To</th><th>Address</th><th>Result</th><th>Detail</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.Rows)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@r.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</td>
+                                    <td class="text-nowrap">@(r.RequestNumber ?? "-")</td>
+                                    <td>@r.Subject<div class="text-muted small">@r.EmailKind@(r.Portal == "RequestPortal" ? "" : " - " + r.Portal)</div></td>
+                                    <td>@r.RecipientName</td>
+                                    <td>@r.RecipientAddress</td>
+                                    <td><span class="badge @(r.Status == "Sent" ? "bg-success" : r.Status == "Failed" ? "bg-danger" : "bg-secondary")">@r.Status</span></td>
+                                    <td class="small">@r.Detail</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <small class="text-muted">@Model.TotalCount row(s)</small>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" asp-action="Log" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Previous</a></li>
+                        <li class="page-item disabled"><span class="page-link">@Model.Page / @Model.TotalPages</span></li>
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" asp-action="Log" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Next</a></li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    }
+</div>
+

@@ -100,6 +100,18 @@
                 <span class="card-action" style="color:#0891b2;">View History &rarr;</span>
             </div>
         </a>
+        @if (ViewBag.IsAdmin == true)
+        {
+            <a asp-controller="AssetEmailAdmin" asp-action="Index" class="module-card">
+                <div class="accent-bar" style="background:#7c3aed;"></div>
+                <div class="card-inner">
+                    <div class="watermark"><i class="bi bi-envelope-at"></i></div>
+                    <p class="card-title">Email Notifications</p>
+                    <p class="card-desc">Switch on the emails to approvers, preview them, see who has no address, and read the send log. Administrators only.</p>
+                    <span class="card-action" style="color:#7c3aed;">Open &rarr;</span>
+                </div>
+            </a>
+        }
     </div>
 
     @if (!access.HasAnyRole)

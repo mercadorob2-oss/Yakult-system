@@ -1,0 +1,24 @@
+@* Header, tabs and flash messages for the Email Notifications pages. ViewData["Tab"] is overview, log or preview. *@
+@{
+    string tab = (ViewData["Tab"] as string) ?? "overview";
+}
+<div class="portal-header d-flex align-items-center gap-3">
+    <button class="btn btn-link text-white p-0 lh-1" data-bs-toggle="offcanvas" data-bs-target="#navSidebar"
+            style="font-size:1.4rem; text-decoration:none;" title="Menu">
+        <i class="bi bi-list"></i>
+    </button>
+    <div>
+        <h1>Requester Portal</h1>
+        <p class="subtitle mb-0">Email notifications for asset requests</p>
+    </div>
+    <div class="ms-auto">
+        @await Html.PartialAsync("_NotificationBell")
+    </div>
+</div>
+<div class="content-padded" style="padding-top:1rem; padding-bottom:0;">
+    <ul class="nav nav-tabs">
+        <li class="nav-item"><a class="nav-link @(tab == "overview" ? "active" : "")" asp-action="Index">Settings and coverage</a></li>
+        <li class="nav-item"><a class="nav-link @(tab == "preview" ? "active" : "")" asp-action="Preview">Preview and test</a></li>
+        <li class="nav-item"><a class="nav-link @(tab == "log" ? "active" : "")" asp-action="Log">Email log</a></li>
+    </ul>
+</div>

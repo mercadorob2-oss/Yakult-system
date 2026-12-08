@@ -27,14 +27,21 @@ public class CallSetEscalationOverrideHandler : IHttpHandler {
             string body = new StreamReader(c.Request.InputStream).ReadToEnd();
             var json = JObject.Parse(body);
 
-            int ticketId = json["ticketId"]?.Value<int>() ?? 0;
+            JToken ticketIdToken = json["ticketId"];
+            int ticketId = ticketIdToken != null ? ticketIdToken.Value<int>() : 0;
             if(ticketId<=0){Err(c,400,"ticketId is required");return;}
 
-            int? daysSup         = json["daysToSupervisor"]?.Value<int?>();
-            int? daysMgr         = json["daysToManager"]?.Value<int?>();
-            string reason        = json["reason"]?.Value<string>();
+            JToken daysSupToken = json["daysToSupervisor"];
+            int? daysSup = daysSupToken != null ? daysSupToken.Value<int?>() : null;
+
+            JToken daysMgrToken = json["daysToManager"];
+            int? daysMgr = daysMgrToken != null ? daysMgrToken.Value<int?>() : null;
+
+            JToken reasonToken = json["reason"];
+            string reason = reasonToken != null ? reasonToken.Value<string>() : null;
             int? changedByUserId = actor.UserId;
-            bool clear           = json["clear"]?.Value<bool>() ?? false;
+            JToken clearToken = json["clear"];
+            bool clear = clearToken != null ? clearToken.Value<bool>() : false;
 
             if(string.IsNullOrWhiteSpace(reason)){Err(c,400,"reason is required");return;}
 
@@ -55,8 +62,15 @@ public class CallSetEscalationOverrideHandler : IHttpHandler {
                 }
             }
             Ok(c, new { success=true, message="Escalation override saved." });
-        } catch(SqlException ex) when(ex.Number>=50021 && ex.Number<=50028) {
-            Err(c,400,ex.Message);
+        } catch(SqlException ex) {
+            if (ex.Number>=50021 && ex.Number<=50028)
+            {
+                Err(c,400,ex.Message);
+            }
+            else
+            {
+                Err(c,500,"Failed to set escalation override: "+ex.Message);
+            }
         } catch(Exception ex) { Err(c,500,"Failed to set escalation override: "+ex.Message); }
     }
 

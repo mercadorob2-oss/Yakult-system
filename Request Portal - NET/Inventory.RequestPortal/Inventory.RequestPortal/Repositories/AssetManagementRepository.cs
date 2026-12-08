@@ -66,6 +66,8 @@ namespace Inventory.RequestPortal.Repositories
                 SELECT CASE WHEN OBJECT_ID('dbo.AssetFulfillmentUnit', 'U') IS NOT NULL
                              AND OBJECT_ID('dbo.AssetFulfillmentReturn', 'U') IS NOT NULL
                              AND OBJECT_ID('dbo.vw_AssetFulfillment', 'V') IS NOT NULL
+                             AND OBJECT_ID('dbo.AssetFulfillmentSignature', 'U') IS NOT NULL
+                             AND COL_LENGTH('dbo.AssetFulfillmentUnit', 'SignatureId') IS NOT NULL
                             THEN 1 ELSE 0 END", con);
             _ready = Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 1;
             _readyCheckedAt = DateTime.UtcNow;
@@ -244,7 +246,7 @@ namespace Inventory.RequestPortal.Repositories
                 SELECT u.UnitId, u.AssetRequestItemId, u.ItemId, it.Name, u.SerialNumber, it.ModelNumber, u.Status, u.CreatedItem,
                        u.ReceivedAt, COALESCE(rce.Name, rcu.Name), u.IssuedAt, COALESCE(ise.Name, isu.Name),
                        te.Name, td.Name, s.SetCode, u.SetId, u.ReqId, u.ReceiverName,
-                       CASE WHEN u.SignatureData IS NULL THEN 0 ELSE 1 END
+                       CASE WHEN u.SignatureId IS NOT NULL OR u.SignatureData IS NOT NULL THEN 1 ELSE 0 END
                 FROM dbo.AssetFulfillmentUnit u
                 JOIN dbo.Item it ON it.ItemId = u.ItemId
                 LEFT JOIN dbo.[User] rcu ON rcu.UserId = u.ReceivedByUserId
@@ -426,7 +428,7 @@ namespace Inventory.RequestPortal.Repositories
         public async Task<FulfillmentResult> ReceiveAsync(ReceiveInput input, AssetActor actor)
         {
             if (!await IsReadyAsync())
-                return FulfillmentResult.Fail("Asset Management is not switched on yet. Ask the database administrator to run Migration_AssetFulfillment_CreateTables.sql.");
+                return FulfillmentResult.Fail("Asset Management is not switched on yet. Ask the database administrator to run Migration_AssetFulfillment_CreateTables.sql and Migration_AssetFulfillment_SharedSignature.sql.");
 
             var units = input.Units.Where(u => u.Receive).ToList();
             if (units.Count == 0) return FulfillmentResult.Fail("Tick the units that arrived.");
@@ -650,7 +652,7 @@ namespace Inventory.RequestPortal.Repositories
         public async Task<FulfillmentResult> IssueAsync(IssueInput input, AssetActor actor)
         {
             if (!await IsReadyAsync())
-                return FulfillmentResult.Fail("Asset Management is not switched on yet. Ask the database administrator to run Migration_AssetFulfillment_CreateTables.sql.");
+                return FulfillmentResult.Fail("Asset Management is not switched on yet. Ask the database administrator to run Migration_AssetFulfillment_CreateTables.sql and Migration_AssetFulfillment_SharedSignature.sql.");
 
             var unitIds = input.UnitIds.Distinct().ToList();
             if (unitIds.Count == 0) return FulfillmentResult.Fail("Tick the units to issue.");
@@ -661,7 +663,7 @@ namespace Inventory.RequestPortal.Repositories
 
             if (string.IsNullOrWhiteSpace(input.SignatureData))
                 return FulfillmentResult.Fail("The receiver's e-signature is required before the items can be issued.");
-            if (input.SignatureData.Length > MaxSignatureChars) return FulfillmentResult.Fail("The signature file is too large. Maximum size is 5 MB.");
+            if (input.SignatureData.Length > MaxSignatureChars) return FulfillmentResult.Fail("The signature file is too large. Maximum size is about 6 MB.");
             if (!input.SignatureData.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return FulfillmentResult.Fail("The signature was not in a valid format.");
             string sigSource = string.Equals(input.SignatureSource, "upload", StringComparison.OrdinalIgnoreCase) ? "upload" : "draw";
 
@@ -688,7 +690,8 @@ namespace Inventory.RequestPortal.Repositories
                         SELECT u.UnitId, u.ItemId, u.SerialNumber, it.Name, it.ModelNumber
                         FROM dbo.AssetFulfillmentUnit u WITH (UPDLOCK, ROWLOCK)
                         JOIN dbo.Item it ON it.ItemId = u.ItemId
-                        WHERE u.AssetRequestId = @Req AND u.Status = 'InStock' AND u.UnitId IN ({string.Join(",", ps)})
+                        WHERE NOT EXISTS (SELECT 1 FROM dbo.Request q WHERE q.ItemId = u.ItemId AND q.SetId IS NOT NULL)
+                          AND u.AssetRequestId = @Req AND u.Status = 'InStock' AND u.UnitId IN ({string.Join(",", ps)})
                         ORDER BY u.UnitId";
                     using var r = await cmd.ExecuteReaderAsync();
                     while (await r.ReadAsync())
@@ -774,6 +777,21 @@ namespace Inventory.RequestPortal.Repositories
                     setCode = v == null || v == DBNull.Value ? null : (string)v;
                 }
 
+                // The receiver signs once for the whole handover, so the signature is stored once and every unit points to it.
+                int signatureId;
+                using (var cmd = new SqlCommand(@"
+                    INSERT INTO dbo.AssetFulfillmentSignature (SetId, ReceiverName, SignatureData, SignatureSource, SignatureFileName)
+                    VALUES (@SetId, @Receiver, @Sig, @Source, @File);
+                    SELECT CAST(SCOPE_IDENTITY() AS INT);", con, tx))
+                {
+                    cmd.Parameters.AddWithValue("@SetId", setId);
+                    cmd.Parameters.AddWithValue("@Receiver", receiverName);
+                    cmd.Parameters.Add("@Sig", SqlDbType.NVarChar, -1).Value = input.SignatureData;
+                    cmd.Parameters.AddWithValue("@Source", sigSource);
+                    cmd.Parameters.AddWithValue("@File", string.IsNullOrWhiteSpace(input.SignatureFileName) ? DBNull.Value : Trim(input.SignatureFileName, 255)!);
+                    signatureId = (int)(await cmd.ExecuteScalarAsync())!;
+                }
+
                 for (int i = 0; i < units.Count; i++)
                 {
                     var u = units[i];
@@ -820,8 +838,7 @@ namespace Inventory.RequestPortal.Repositories
                         UPDATE dbo.AssetFulfillmentUnit
                         SET Status = 'Issued', IssuedAt = SYSUTCDATETIME(), IssuedByUserId = @UserId,
                             IssuedToEmpId = @EmpId, IssuedToComId = @ComId, IssuedToBranchId = @BranchId, IssuedToDeptId = @DeptId,
-                            SetId = @SetId, ReqId = @ReqId, ReceiverName = @Receiver,
-                            SignatureData = @Sig, SignatureSource = @Source, SignatureFileName = @File
+                            SetId = @SetId, ReqId = @ReqId, ReceiverName = @Receiver, SignatureId = @SigId
                         WHERE UnitId = @UnitId AND Status = 'InStock'", con, tx))
                     {
                         cmd.Parameters.AddWithValue("@UserId", actor.UserId);
@@ -832,9 +849,7 @@ namespace Inventory.RequestPortal.Repositories
                         cmd.Parameters.AddWithValue("@SetId", setId);
                         cmd.Parameters.AddWithValue("@ReqId", reqId);
                         cmd.Parameters.AddWithValue("@Receiver", receiverName);
-                        cmd.Parameters.Add("@Sig", SqlDbType.NVarChar, -1).Value = input.SignatureData;
-                        cmd.Parameters.AddWithValue("@Source", sigSource);
-                        cmd.Parameters.AddWithValue("@File", string.IsNullOrWhiteSpace(input.SignatureFileName) ? DBNull.Value : Trim(input.SignatureFileName, 255)!);
+                        cmd.Parameters.AddWithValue("@SigId", signatureId);
                         cmd.Parameters.AddWithValue("@UnitId", u.UnitId);
                         if (await cmd.ExecuteNonQueryAsync() == 0)
                         {
@@ -876,7 +891,7 @@ namespace Inventory.RequestPortal.Repositories
         public async Task<FulfillmentResult> ReturnAsync(ReturnInput input, AssetActor actor)
         {
             if (!await IsReadyAsync())
-                return FulfillmentResult.Fail("Asset Management is not switched on yet. Ask the database administrator to run Migration_AssetFulfillment_CreateTables.sql.");
+                return FulfillmentResult.Fail("Asset Management is not switched on yet. Ask the database administrator to run Migration_AssetFulfillment_CreateTables.sql and Migration_AssetFulfillment_SharedSignature.sql.");
 
             string decision = (input.Decision ?? string.Empty).Trim();
             if (!string.Equals(decision, "Keep", StringComparison.OrdinalIgnoreCase)
@@ -914,6 +929,13 @@ namespace Inventory.RequestPortal.Repositories
                     if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0) return FulfillmentResult.Fail("This asset was already returned.");
                 }
 
+                using (var cmd = new SqlCommand("SELECT COUNT(*) FROM dbo.AssetFulfillmentUnit WHERE AssetRequestItemId = @Line AND Status = 'Issued'", con, tx))
+                {
+                    cmd.Parameters.AddWithValue("@Line", input.AssetRequestItemId);
+                    if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 0)
+                        return FulfillmentResult.Fail("Issue the replacement unit first, then take the old asset back.");
+                }
+
                 string? serial;
                 string itemName;
                 using (var cmd = new SqlCommand("SELECT SerialNumber, Name FROM dbo.Item WHERE ItemId = @I", con, tx))
@@ -930,6 +952,26 @@ namespace Inventory.RequestPortal.Repositories
                 string? recipient = Trim(input.RecipientName, 150);
                 string? remarks = Trim(input.Remarks, 500);
                 int? decisionId = null;
+
+                // The old asset was deployed earlier (a Negative inventory entry), so bring it back into stock first.
+                // Without this a kept asset would still look issued, and Dispose/Sell would take it out a second time.
+                // Only done when the ledger shows it out (net balance 0 or less), so an item still in stock is left alone.
+                using (var cmd = new SqlCommand(@"
+                    DECLARE @Net INT = (SELECT ISNULL(SUM(CASE EntryType WHEN 'Positive' THEN Quantity WHEN 'Negative' THEN -Quantity ELSE 0 END), 0)
+                                        FROM dbo.Inventory WHERE ItemId = @ItemId AND ISNULL(Active, 1) = 1);
+                    IF @Net <= 0
+                    BEGIN
+                        INSERT INTO dbo.Inventory (ItemId, EntryType, Quantity, DatePosted, PostedBy, ReqId, SetId, Description, ConditionID, Active)
+                        SELECT @ItemId, 'Positive', 1, GETDATE(), @UserId, NULL, NULL, @Description, ConditionId, 1
+                        FROM dbo.Item WHERE ItemId = @ItemId;
+                        UPDATE dbo.Item SET StockOnHand = ISNULL(StockOnHand, 0) + 1, DateModified = GETDATE(), ModifiedBy = @UserId WHERE ItemId = @ItemId;
+                    END", con, tx))
+                {
+                    cmd.Parameters.AddWithValue("@ItemId", itemId);
+                    cmd.Parameters.AddWithValue("@UserId", actor.UserId);
+                    cmd.Parameters.AddWithValue("@Description", Trim($"Returned for asset request {head.RequestNumber} (ItemId {itemId})", 400)!);
+                    await cmd.ExecuteNonQueryAsync();
+                }
 
                 if (decision == "Keep")
                 {
