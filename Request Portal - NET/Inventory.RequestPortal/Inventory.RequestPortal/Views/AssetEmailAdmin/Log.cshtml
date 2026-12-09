@@ -3,76 +3,105 @@
 @{
     ViewData["Title"] = "Email log";
     ViewData["Tab"] = "log";
+    int all = Model.Totals.Sent + Model.Totals.Failed + Model.Totals.Skipped;
+    string StatusClass(string s) => s == "Sent" ? "ok" : s == "Failed" ? "bad" : "idle";
+    string KindName(string kind) => kind switch
+    {
+        "ASSET_PENDING_SUPERVISOR" => "Supervisor approval",
+        "ASSET_PENDING_IT" => "IT review",
+        "ASSET_PENDING_MANAGER" => "Manager approval",
+        "ASSET_PENDING_COMPTROLLER" => "Comptroller approval",
+        "ASSET_FULFILL_READY" => "Ready to receive",
+        "ASSET_REJECTED" => "Rejected",
+        "TEST" => "Test email",
+        _ => kind
+    };
 }
-<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/asset-email.css" asp-append-version="true" />
 
 @await Html.PartialAsync("_MasterNav")
 @await Html.PartialAsync("_Header")
 
-<div class="content-padded" style="padding-top:1rem;">
+<div class="em-shell">
+    @await Html.PartialAsync("_Tabs")
     @await Html.PartialAsync("_Alerts")
+
+    <div class="em-title">
+        <div>
+            <h2>Email log</h2>
+            <p>Every email the portals tried to send: delivered to the mail server, failed with the reason, or skipped.</p>
+        </div>
+    </div>
 
     @if (!Model.Ready)
     {
-        <div class="alert alert-warning">The log is stored in the database and the table is not there yet. Ask the database administrator to run <code>Migration_AssetEmail_CreateTables.sql</code>.</div>
+        <div class="em-banner warn" role="alert">
+            <div><strong>The log table is not there yet.</strong> Ask the database administrator to run <code>Migration_AssetEmail_CreateTables.sql</code>.</div>
+        </div>
     }
     else
     {
-        <form method="get" asp-action="Log" class="row g-2 mb-3 align-items-end">
-            <div class="col-12 col-md-5">
-                <label class="form-label small mb-1">Search</label>
-                <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Request no., person, address, subject or reason..." />
+        <section class="em-card" aria-label="Sent emails">
+            <div class="em-filterbar">
+                <div class="em-chips" role="group" aria-label="Filter by result">
+                    <a class="em-chip @(string.IsNullOrEmpty(Model.Status) ? "active" : "")" asp-action="Log" asp-route-search="@Model.Search">All <span class="em-count">@all</span></a>
+                    <a class="em-chip @(Model.Status == "Sent" ? "active" : "")" asp-action="Log" asp-route-status="Sent" asp-route-search="@Model.Search">Sent <span class="em-count">@Model.Totals.Sent</span></a>
+                    <a class="em-chip @(Model.Status == "Failed" ? "active" : "")" asp-action="Log" asp-route-status="Failed" asp-route-search="@Model.Search">Failed <span class="em-count">@Model.Totals.Failed</span></a>
+                    <a class="em-chip @(Model.Status == "Skipped" ? "active" : "")" asp-action="Log" asp-route-status="Skipped" asp-route-search="@Model.Search">Skipped <span class="em-count">@Model.Totals.Skipped</span></a>
+                </div>
+                <form method="get" asp-action="Log" role="search">
+                    <input type="hidden" name="status" value="@Model.Status" />
+                    <label for="emLogSearch" class="visually-hidden">Search the log</label>
+                    <input id="emLogSearch" type="search" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Request no., person, address, subject or reason..." />
+                    <button type="submit" class="btn btn-sm btn-danger">Search</button>
+                </form>
             </div>
-            <div class="col-6 col-md-3">
-                <label class="form-label small mb-1">Result</label>
-                <select name="status" class="form-select">
-                    <option value="">All</option>
-                    <option value="Sent" selected="@(Model.Status == "Sent")">Sent</option>
-                    <option value="Failed" selected="@(Model.Status == "Failed")">Failed</option>
-                    <option value="Skipped" selected="@(Model.Status == "Skipped")">Skipped</option>
-                </select>
-            </div>
-            <div class="col-auto"><button type="submit" class="btn btn-danger">Filter</button></div>
-        </form>
 
-        @if (Model.Rows.Count == 0)
-        {
-            <div class="card shadow-sm"><div class="card-body text-center text-muted py-5">No emails in the log yet.</div></div>
-        }
-        else
-        {
-            <div class="card shadow-sm">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0" style="font-size:.85rem;">
-                        <thead style="background:#f1f5f9;"><tr><th>When</th><th>Request</th><th>Email</th><th>To</th><th>Address</th><th>Result</th><th>Detail</th></tr></thead>
+            @if (Model.Rows.Count == 0)
+            {
+                <div class="em-empty">
+                    <strong>@(string.IsNullOrEmpty(Model.Status) && string.IsNullOrEmpty(Model.Search) ? "No emails in the log yet." : "No emails match this filter.")</strong>
+                    @(string.IsNullOrEmpty(Model.Status) && string.IsNullOrEmpty(Model.Search) ? "Send a test on the Preview and test tab, and it appears here." : "Clear the search or pick another result.")
+                </div>
+            }
+            else
+            {
+                <div class="em-table-wrap" style="max-height:none;">
+                    <table class="em-table">
+                        <caption class="visually-hidden">Email log, newest first</caption>
+                        <thead><tr><th scope="col">When</th><th scope="col">Request</th><th scope="col">Email</th><th scope="col">To</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead>
                         <tbody>
                             @foreach (var r in Model.Rows)
                             {
                                 <tr>
-                                    <td class="text-nowrap">@r.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</td>
+                                    <td class="text-nowrap">@r.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")<div class="em-muted">@r.CreatedAt.ToLocalTime().ToString("h:mm tt")</div></td>
                                     <td class="text-nowrap">@(r.RequestNumber ?? "-")</td>
-                                    <td>@r.Subject<div class="text-muted small">@r.EmailKind@(r.Portal == "RequestPortal" ? "" : " - " + r.Portal)</div></td>
-                                    <td>@r.RecipientName</td>
-                                    <td>@r.RecipientAddress</td>
-                                    <td><span class="badge @(r.Status == "Sent" ? "bg-success" : r.Status == "Failed" ? "bg-danger" : "bg-secondary")">@r.Status</span></td>
-                                    <td class="small">@r.Detail</td>
+                                    <td>
+                                        <div class="em-log-subject">@r.Subject</div>
+                                        <div class="em-muted">@KindName(r.EmailKind)@(r.Portal == "RequestPortal" ? "" : " from the " + (r.Portal == "SystemsPortal" ? "Systems Portal" : r.Portal))</div>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(r.RecipientName)) { <div class="fw-semibold">@r.RecipientName</div> }
+                                        <div class="em-muted" style="word-break:break-all;">@(r.RecipientAddress ?? "no address")</div>
+                                    </td>
+                                    <td><span class="em-pill @StatusClass(r.Status)">@r.Status</span></td>
+                                    <td><div class="em-detail @(r.Status == "Failed" ? "is-bad" : "")">@r.Detail</div></td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-            </div>
-            <div class="d-flex justify-content-between align-items-center mt-3">
-                <small class="text-muted">@Model.TotalCount row(s)</small>
-                <nav>
-                    <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" asp-action="Log" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Previous</a></li>
-                        <li class="page-item disabled"><span class="page-link">@Model.Page / @Model.TotalPages</span></li>
-                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" asp-action="Log" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Next</a></li>
-                    </ul>
-                </nav>
-            </div>
-        }
+                <div class="em-pager">
+                    <span class="em-sub text-muted small">@Model.TotalCount row(s)</span>
+                    <nav aria-label="Log pages">
+                        <ul class="pagination pagination-sm mb-0">
+                            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" asp-action="Log" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Previous</a></li>
+                            <li class="page-item disabled"><span class="page-link">@Model.Page / @Model.TotalPages</span></li>
+                            <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" asp-action="Log" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Next</a></li>
+                        </ul>
+                    </nav>
+                </div>
+            }
+        </section>
     }
 </div>
-
