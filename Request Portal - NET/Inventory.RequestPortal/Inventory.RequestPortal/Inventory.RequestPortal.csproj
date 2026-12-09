@@ -13,4 +13,10 @@
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- appsettings.Local.json is a per-machine file (mail relay, sign-in mode, connection strings). Each server keeps its own.
+         It is read when you run the project here, but it is never copied by a publish, so a publish cannot overwrite a server's settings. -->
+    <Content Update="appsettings.Local.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

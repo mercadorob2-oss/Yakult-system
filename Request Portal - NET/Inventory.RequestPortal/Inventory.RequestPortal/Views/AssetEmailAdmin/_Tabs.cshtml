@@ -1,0 +1,22 @@
+@* The tab strip of the Email Notifications pages. ViewData["Tab"] is overview, preview, log or smtp. The SMTP tab is for developer accounts only. *@
+@{
+    string tab = (ViewData["Tab"] as string) ?? "overview";
+    bool isDeveloper = ViewBag.IsDeveloper == true;
+}
+<nav class="em-tabs" aria-label="Email Notifications sections">
+    <a class="em-tab @(tab == "overview" ? "active" : "")" asp-action="Index" aria-current="@(tab == "overview" ? "page" : null)">
+        <i class="bi bi-speedometer2" aria-hidden="true"></i> Overview
+    </a>
+    <a class="em-tab @(tab == "preview" ? "active" : "")" asp-action="Preview" aria-current="@(tab == "preview" ? "page" : null)">
+        <i class="bi bi-envelope-open" aria-hidden="true"></i> Preview and test
+    </a>
+    <a class="em-tab @(tab == "log" ? "active" : "")" asp-action="Log" aria-current="@(tab == "log" ? "page" : null)">
+        <i class="bi bi-journal-text" aria-hidden="true"></i> Email log
+    </a>
+    @if (isDeveloper)
+    {
+        <a class="em-tab @(tab == "smtp" ? "active" : "")" asp-action="Smtp" aria-current="@(tab == "smtp" ? "page" : null)">
+            <i class="bi bi-hdd-network" aria-hidden="true"></i> SMTP server <span class="em-tab-tag">Developer</span>
+        </a>
+    }
+</nav>

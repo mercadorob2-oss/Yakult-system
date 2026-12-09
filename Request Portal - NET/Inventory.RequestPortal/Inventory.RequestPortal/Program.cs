@@ -129,6 +129,8 @@ builder.Services.AddScoped<IAssetNotificationService, AssetNotificationService>(
 builder.Services.AddScoped<IAssetMailTransport, SmtpAssetMailTransport>();
 builder.Services.AddScoped<IAssetEmailRepository, AssetEmailRepository>();
 builder.Services.AddScoped<IAssetEmailService, AssetEmailService>();
+builder.Services.AddScoped<ISmtpSettingsProvider, SmtpSettingsProvider>();
+builder.Services.AddScoped<ISmtpConnectionChecker, SmtpConnectionChecker>();
 builder.Services.AddScoped<IAssetDemoService, AssetDemoService>();
 builder.Services.AddScoped<IAssetManagementRepository, AssetManagementRepository>();
 builder.Services.AddScoped<IAssetManagementGate, AssetManagementGate>();

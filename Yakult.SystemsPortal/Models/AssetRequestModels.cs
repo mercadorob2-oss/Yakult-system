@@ -330,6 +330,8 @@ public sealed class RequestFormsIndexViewModel
     public AssetRequester? Requester { get; set; }
     public List<AssetRequestListItem> Requests { get; set; } = new();
     public string? NotLinkedMessage { get; set; }
+    /// <summary>True for a visitor who has not signed in: the list of forms is shown, with no requests and no personal details.</summary>
+    public bool IsSignedOut { get; set; }
 
     public int OpenCount => Requests.Count(r => AssetRequestStatus.IsOpen(r.Status));
 }

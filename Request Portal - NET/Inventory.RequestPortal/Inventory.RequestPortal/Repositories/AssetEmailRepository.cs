@@ -44,6 +44,20 @@ namespace Inventory.RequestPortal.Repositories
         public DateTime? LastAt { get; set; }
     }
 
+    /// <summary>The mail server settings saved on the SMTP settings page (one row in dbo.AssetEmailSmtp).</summary>
+    public class AssetEmailSmtpRow
+    {
+        public string Host { get; set; } = string.Empty;
+        public int Port { get; set; } = 587;
+        public bool EnableSsl { get; set; }
+        public string FromAddress { get; set; } = string.Empty;
+        public string? FromName { get; set; }
+        public int TimeoutSeconds { get; set; } = 30;
+        public DateTime UpdatedAt { get; set; }
+        public int? UpdatedByUserId { get; set; }
+        public string? UpdatedByName { get; set; }
+    }
+
     public class AssetEmailLogSummary
     {
         public int Sent { get; set; }
@@ -63,6 +77,13 @@ namespace Inventory.RequestPortal.Repositories
         Task<AssetEmailLogSummary> GetSummaryAsync(int days);
         /// <summary>One portal's emails over the period, and how its most recent email ended.</summary>
         Task<AssetEmailPortalHealth> GetPortalHealthAsync(string portal, int days);
+        /// <summary>True once Migration_AssetEmailSmtp_CreateTable.sql has run.</summary>
+        Task<bool> IsSmtpTableReadyAsync();
+        /// <summary>The settings saved on the SMTP settings page, or null when none are saved or the table is missing.</summary>
+        Task<AssetEmailSmtpRow?> GetSmtpAsync();
+        Task SaveSmtpAsync(AssetEmailSmtpRow row, int userId);
+        /// <summary>Removes the saved settings, so the configuration file is used again.</summary>
+        Task ClearSmtpAsync();
         /// <summary>Where an email to each of these users would go.</summary>
         Task<List<AssetEmailRecipient>> ResolveRecipientsAsync(IReadOnlyCollection<int> userIds);
         /// <summary>Everyone who can be emailed about an asset request, with where it would go. filter: all, branch or missing.</summary>
@@ -133,6 +154,82 @@ namespace Inventory.RequestPortal.Repositories
             _ready = Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 1;
             _readyCheckedAt = DateTime.UtcNow;
             return _ready;
+        }
+
+        // ── SMTP settings saved on the page ──────────────────────────────────
+
+        private static bool _smtpReady;
+        private static DateTime _smtpReadyCheckedAt = DateTime.MinValue;
+
+        public async Task<bool> IsSmtpTableReadyAsync()
+        {
+            if (_smtpReady) return true;
+            if (DateTime.UtcNow - _smtpReadyCheckedAt < TimeSpan.FromSeconds(20)) return false;
+
+            using var con = NewConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID('dbo.AssetEmailSmtp', 'U') IS NOT NULL THEN 1 ELSE 0 END", con);
+            _smtpReady = Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 1;
+            _smtpReadyCheckedAt = DateTime.UtcNow;
+            return _smtpReady;
+        }
+
+        public async Task<AssetEmailSmtpRow?> GetSmtpAsync()
+        {
+            if (!await IsSmtpTableReadyAsync()) return null;
+            using var con = NewConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand(@"
+                SELECT s.Host, s.Port, s.EnableSsl, s.FromAddress, s.FromName, s.TimeoutSeconds, s.UpdatedAt, s.UpdatedByUserId, u.Name
+                FROM dbo.AssetEmailSmtp s
+                LEFT JOIN dbo.[User] u ON u.UserId = s.UpdatedByUserId
+                WHERE s.SmtpId = 1", con);
+            using var r = await cmd.ExecuteReaderAsync();
+            if (!await r.ReadAsync()) return null;
+            return new AssetEmailSmtpRow
+            {
+                Host = r.GetString(0),
+                Port = r.GetInt32(1),
+                EnableSsl = r.GetBoolean(2),
+                FromAddress = r.GetString(3),
+                FromName = r.IsDBNull(4) ? null : r.GetString(4),
+                TimeoutSeconds = r.GetInt32(5),
+                UpdatedAt = DateTime.SpecifyKind(r.GetDateTime(6), DateTimeKind.Utc),
+                UpdatedByUserId = r.IsDBNull(7) ? null : r.GetInt32(7),
+                UpdatedByName = r.IsDBNull(8) ? null : r.GetString(8)
+            };
+        }
+
+        public async Task SaveSmtpAsync(AssetEmailSmtpRow row, int userId)
+        {
+            if (!await IsSmtpTableReadyAsync())
+                throw new InvalidOperationException("Run Migration_AssetEmailSmtp_CreateTable.sql first. The SMTP settings are stored in the database.");
+            using var con = NewConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand(@"
+                MERGE dbo.AssetEmailSmtp AS t
+                USING (SELECT CAST(1 AS TINYINT) AS SmtpId) AS s ON t.SmtpId = s.SmtpId
+                WHEN MATCHED THEN UPDATE SET Host = @Host, Port = @Port, EnableSsl = @Ssl, FromAddress = @From, FromName = @Name,
+                                             TimeoutSeconds = @Timeout, UpdatedAt = SYSUTCDATETIME(), UpdatedByUserId = @User
+                WHEN NOT MATCHED THEN INSERT (SmtpId, Host, Port, EnableSsl, FromAddress, FromName, TimeoutSeconds, UpdatedByUserId)
+                                      VALUES (1, @Host, @Port, @Ssl, @From, @Name, @Timeout, @User);", con);
+            cmd.Parameters.AddWithValue("@Host", Cut(row.Host, 255)!);
+            cmd.Parameters.AddWithValue("@Port", row.Port);
+            cmd.Parameters.AddWithValue("@Ssl", row.EnableSsl);
+            cmd.Parameters.AddWithValue("@From", Cut(row.FromAddress, 255)!);
+            cmd.Parameters.AddWithValue("@Name", (object?)Cut(row.FromName, 100) ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@Timeout", row.TimeoutSeconds);
+            cmd.Parameters.AddWithValue("@User", userId);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        public async Task ClearSmtpAsync()
+        {
+            if (!await IsSmtpTableReadyAsync()) return;
+            using var con = NewConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand("DELETE FROM dbo.AssetEmailSmtp WHERE SmtpId = 1", con);
+            await cmd.ExecuteNonQueryAsync();
         }
 
         // ── Switch ───────────────────────────────────────────────────────────

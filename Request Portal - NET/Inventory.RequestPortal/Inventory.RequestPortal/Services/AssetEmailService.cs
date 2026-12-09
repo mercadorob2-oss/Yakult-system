@@ -32,8 +32,8 @@ namespace Inventory.RequestPortal.Services
         (string Subject, string Html)? BuildSample(string kind);
         /// <summary>Sends a sample to one address so an administrator can check the mail setup. Returns an error, or null.</summary>
         Task<string?> SendTestAsync(string kind, string toAddress, int adminUserId, string adminName);
-        /// <summary>True when the Smtp section has a host and a From address.</summary>
-        bool IsSmtpConfigured { get; }
+        /// <summary>True when a mail server and a sender address are set, on the SMTP settings page or in the configuration file.</summary>
+        Task<bool> IsSmtpConfiguredAsync();
     }
 
     /// <summary>Sends one finished message. Replaced in tests so no real mail leaves the machine.</summary>
@@ -42,38 +42,29 @@ namespace Inventory.RequestPortal.Services
         Task SendAsync(string to, string subject, string htmlBody);
     }
 
-    /// <summary>Plain SMTP, using the same "Smtp" section as the cartridge emails.</summary>
+    /// <summary>Plain SMTP. The server, port, sender and timeout come from the SMTP settings page, else the "Smtp" section of the configuration.</summary>
     public sealed class SmtpAssetMailTransport : IAssetMailTransport
     {
-        /// <summary>The longest one send may take. An approval waits on the send, so this bounds the wait.</summary>
-        private const int TimeoutMs = 15_000;
-
-        private readonly IConfiguration _configuration;
+        private readonly ISmtpSettingsProvider _settings;
         private readonly ILogger<SmtpAssetMailTransport> _logger;
 
-        public SmtpAssetMailTransport(IConfiguration configuration, ILogger<SmtpAssetMailTransport> logger)
+        public SmtpAssetMailTransport(ISmtpSettingsProvider settings, ILogger<SmtpAssetMailTransport> logger)
         {
-            _configuration = configuration;
+            _settings = settings;
             _logger = logger;
         }
 
         public async Task SendAsync(string to, string subject, string htmlBody)
         {
-            var smtp = _configuration.GetSection("Smtp");
-            string? host = smtp["Host"];
-            if (string.IsNullOrWhiteSpace(host))
-                throw new InvalidOperationException("Smtp:Host is not configured.");
-
-            string username = smtp["Username"] ?? string.Empty;
-            string from = smtp["From"] ?? username;
-            if (string.IsNullOrWhiteSpace(from))
-                throw new InvalidOperationException("Smtp:From is not configured.");
-            if (!int.TryParse(smtp["Port"], out int port)) port = 587;
-            bool ssl = bool.TryParse(smtp["EnableSsl"], out bool s) && s;
+            var s = await _settings.GetAsync();
+            if (string.IsNullOrWhiteSpace(s.Host))
+                throw new InvalidOperationException("The mail server is not set. Set it on the SMTP settings page, or in Smtp:Host.");
+            if (string.IsNullOrWhiteSpace(s.From))
+                throw new InvalidOperationException("The sender address is not set. Set it on the SMTP settings page, or in Smtp:From.");
 
             using var mail = new MailMessage
             {
-                From = new MailAddress(from, smtp["FromName"] ?? "Yakult Request Portal"),
+                From = new MailAddress(s.From, s.FromName),
                 Subject = subject,
                 Body = htmlBody,
                 IsBodyHtml = true,
@@ -82,22 +73,30 @@ namespace Inventory.RequestPortal.Services
             };
             mail.To.Add(to);
 
-            using var client = new SmtpClient(host, port)
+            using var client = new SmtpClient(s.Host, s.Port)
             {
-                EnableSsl = ssl,
+                EnableSsl = s.EnableSsl,
                 DeliveryMethod = SmtpDeliveryMethod.Network,
                 UseDefaultCredentials = false,
-                Timeout = TimeoutMs
+                Timeout = s.TimeoutSeconds * 1000
             };
-            if (!string.IsNullOrWhiteSpace(username))
-                client.Credentials = new NetworkCredential(username, smtp["Password"] ?? string.Empty);
+            // A login always comes from the configuration file. This relay does not ask for one.
+            if (s.HasUsername)
+                client.Credentials = new NetworkCredential(s.Username, s.Password);
 
-            using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(TimeoutMs));
-            await client.SendMailAsync(mail, timeout.Token);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(s.TimeoutSeconds));
+            try
+            {
+                await client.SendMailAsync(mail, timeout.Token);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException || (ex is SmtpException && ex.Message.Contains("timed out", StringComparison.OrdinalIgnoreCase)))
+            {
+                // Say which server was tried, so a wrong host shows up in the log and on the page.
+                throw new TimeoutException($"No answer from the mail server {s.Host}:{s.Port} within {s.TimeoutSeconds} seconds.");
+            }
             _logger.LogDebug("[AssetEmail] SMTP accepted the message for {To}.", to);
         }
     }
-
     public sealed class AssetEmailService : IAssetEmailService
     {
         /// <summary>How many emails for one request go out at the same time.</summary>
@@ -109,28 +108,24 @@ namespace Inventory.RequestPortal.Services
         private readonly IAssetEmailRepository _repo;
         private readonly IConfiguration _configuration;
         private readonly IAssetMailTransport _transport;
+        private readonly ISmtpSettingsProvider _smtp;
         private readonly ILogger<AssetEmailService> _logger;
 
         public AssetEmailService(
             IAssetEmailRepository repo,
             IConfiguration configuration,
             IAssetMailTransport transport,
+            ISmtpSettingsProvider smtp,
             ILogger<AssetEmailService> logger)
         {
             _repo = repo;
             _configuration = configuration;
             _transport = transport;
+            _smtp = smtp;
             _logger = logger;
         }
 
-        public bool IsSmtpConfigured
-        {
-            get
-            {
-                var smtp = _configuration.GetSection("Smtp");
-                return !string.IsNullOrWhiteSpace(smtp["Host"]) && !string.IsNullOrWhiteSpace(smtp["From"] ?? smtp["Username"]);
-            }
-        }
+        public async Task<bool> IsSmtpConfiguredAsync() => (await _smtp.GetAsync()).IsConfigured;
 
         public async Task<bool> IsEnabledAsync()
         {

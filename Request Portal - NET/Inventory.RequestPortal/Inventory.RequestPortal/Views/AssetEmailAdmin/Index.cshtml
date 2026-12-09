@@ -3,119 +3,261 @@
 @{
     ViewData["Title"] = "Email Notifications";
     ViewData["Tab"] = "overview";
+    bool canSwitchOn = Model.Ready && Model.SmtpConfigured;
+    string filterTitle = Model.Filter switch { "missing" => "People with no address", "branch" => "People on a shared branch mailbox", "own" => "People with their own address", _ => "Everyone" };
+    string[] ReadRoles(string? roles) => (roles ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
-<link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/asset-email.css" asp-append-version="true" />
 
 @await Html.PartialAsync("_MasterNav")
 @await Html.PartialAsync("_Header")
 
-<div class="content-padded" style="padding-top:1rem;">
+<div class="em-shell">
+    @await Html.PartialAsync("_Tabs")
     @await Html.PartialAsync("_Alerts")
+
+    <div class="em-title">
+        <div>
+            <h2>Email to approvers</h2>
+            <p>Tell approvers by email the moment a request reaches them. The bell notification is always sent.</p>
+        </div>
+    </div>
 
     @if (!Model.Ready)
     {
-        <div class="alert alert-warning">
-            The email settings and log are stored in the database, and the tables are not there yet. Ask the database administrator to run
-            <code>Migration_AssetEmail_CreateTables.sql</code>. Until then the on/off switch follows the <code>AssetEmail:Enabled</code> setting
-            (currently <strong>@(Model.ConfigEnabled ? "on" : "off")</strong>) and nothing is logged.
+        <div class="em-banner warn" role="alert">
+            <div>
+                <strong>The database tables are not there yet.</strong>
+                The email switch and the log are stored in the database. Ask the database administrator to run
+                <code>Migration_AssetEmail_CreateTables.sql</code>. Until then the switch follows the <code>AssetEmail:Enabled</code>
+                setting (currently <strong>@(Model.ConfigEnabled ? "on" : "off")</strong>) and nothing is logged.
+            </div>
         </div>
     }
 
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-lg-6">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h6 class="text-muted mb-2">Email to approvers</h6>
-                    <div class="d-flex align-items-center gap-3 mb-2">
-                        <span class="badge fs-6 @(Model.Enabled ? "bg-success" : "bg-secondary")">@(Model.Enabled ? "ON" : "OFF")</span>
-                        <span class="small text-muted">
+    <div class="em-grid two mb-3">
+        <section class="em-card" aria-labelledby="emSwitchTitle">
+            <div class="em-card-body">
+                <div class="em-hero @(Model.Enabled ? "on" : "off")">
+                    <div class="em-hero-icon" aria-hidden="true"><i class="bi @(Model.Enabled ? "bi-envelope-check" : "bi-envelope-slash")"></i></div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h3 id="emSwitchTitle" class="mb-0">Email to approvers</h3>
+                            <span class="em-pill @(Model.Enabled ? "ok" : "idle")">@(Model.Enabled ? "ON" : "OFF")</span>
+                        </div>
+                        <div class="em-check-detail mt-1">
                             @if (Model.EnabledSetting.HasValue) { <text>Set on this page.</text> }
                             else { <text>Not set on this page yet. Following the <code>AssetEmail:Enabled</code> setting.</text> }
-                        </span>
+                        </div>
+                        <p>
+                            When it is on, the Supervisor, IT, Manager and Comptroller are emailed the moment a request reaches them, with a button that opens it.
+                            People with no address still get the bell notification.
+                        </p>
+                        <div class="mt-3">
+                            @if (Model.Enabled)
+                            {
+                                <button type="button" class="btn btn-outline-secondary em-btn-main" data-bs-toggle="modal" data-bs-target="#emSwitchModal">Switch off</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-danger em-btn-main" data-bs-toggle="modal" data-bs-target="#emSwitchModal" @(canSwitchOn ? "" : "disabled")>Switch on</button>
+                                @if (!canSwitchOn)
+                                {
+                                    <div class="em-check-detail mt-2">
+                                        @(!Model.SmtpConfigured ? "Set up the mail server first." : "Run the database script first.")
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <div class="em-note">
+                            The IT support mailbox email, sent for requests that skip the Supervisor step, is separate and is not controlled by this switch.
+                        </div>
                     </div>
-                    <p class="small mb-3">
-                        When it is on, the Supervisor, IT, Manager and Comptroller are emailed the moment a request reaches them, with a button that opens it.
-                        The bell notification is sent either way. The IT support mailbox email for requests that skip the Supervisor step is separate and is not controlled by this switch.
-                    </p>
-                    <form asp-action="SetEnabled" method="post" class="d-inline">
-                        <input type="hidden" name="enabled" value="@(Model.Enabled ? "false" : "true")" />
-                        @if (Model.Enabled)
+                </div>
+            </div>
+        </section>
+
+        <section class="em-card" aria-labelledby="emReadyTitle">
+            <div class="em-card-head">
+                <h3 id="emReadyTitle">Ready to send?</h3>
+                <span class="em-sub">@Model.Checklist.Count(c => c.State == "ok") of @Model.Checklist.Count checks pass</span>
+            </div>
+            @foreach (var item in Model.Checklist)
+            {
+                <div class="em-check @item.State">
+                    <div class="em-check-mark" aria-hidden="true">@(item.State == "ok" ? "\u2713" : item.State == "warn" ? "!" : "\u00d7")</div>
+                    <div class="flex-grow-1">
+                        <div class="em-check-title">
+                            @item.Title
+                            <span class="visually-hidden">: @(item.State == "ok" ? "passed" : item.State == "warn" ? "needs attention" : "not ready")</span>
+                        </div>
+                        <div class="em-check-detail">@item.Detail</div>
+                    </div>
+                    @if (!string.IsNullOrEmpty(item.ActionText))
+                    {
+                        if (item.ActionAction == "Index")
                         {
-                            <button type="submit" class="btn btn-outline-secondary" onclick="return confirm('Switch email notifications OFF?');">Switch off</button>
+                            <a class="em-link" asp-action="Index" asp-route-filter="missing" asp-fragment="people">@item.ActionText</a>
                         }
                         else
                         {
-                            <button type="submit" class="btn btn-danger" @(Model.Ready && Model.SmtpConfigured ? "" : "disabled")
-                                    onclick="return confirm('Switch email notifications ON? Approvers will start receiving emails.');">Switch on</button>
+                            <a class="em-link" asp-action="@item.ActionAction">@item.ActionText</a>
                         }
-                    </form>
-                    @if (!Model.SmtpConfigured)
-                    {
-                        <div class="small text-danger mt-2"><i class="bi bi-exclamation-triangle"></i> The <code>Smtp</code> section (Host and From) is not set in this portal's settings, so email cannot be switched on.</div>
                     }
                 </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-6">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h6 class="text-muted mb-2">Mail setup</h6>
-                    <table class="table table-sm mb-2" style="font-size:.9rem;">
-                        <tr><td class="text-muted">Mail server (Smtp)</td><td>@(Model.SmtpConfigured ? "Configured" : "Not configured")</td></tr>
-                        <tr><td class="text-muted">Links in emails open</td><td>@(string.IsNullOrWhiteSpace(Model.BaseUrl) ? "BaseUrl is not set, so emails have no button" : Model.BaseUrl)</td></tr>
-                        <tr><td class="text-muted">All portals, last 7 days</td><td>@Model.Summary.Sent sent, @Model.Summary.Failed failed, @Model.Summary.Skipped skipped</td></tr>
-                        <tr><td class="text-muted">Systems Portal, last 7 days</td><td>@Model.SystemsPortal.Sent sent, @Model.SystemsPortal.Failed failed, @Model.SystemsPortal.Skipped skipped</td></tr>
-                    </table>
-                    @if (Model.SystemsPortal.LastStatus == "Failed")
-                    {
-                        <div class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> The last Systems Portal email failed (@(Model.SystemsPortal.LastAt?.ToLocalTime().ToString("d MMM HH:mm"))). Reason: @Model.SystemsPortal.LastDetail</div>
-                    }
-                    <a asp-action="Preview" class="btn btn-sm btn-outline-secondary">Preview and send a test</a>
-                    <a asp-action="Log" class="btn btn-sm btn-outline-secondary">Open the log</a>
-                </div>
-            </div>
-        </div>
+            }
+        </section>
     </div>
 
-    <h5 class="mb-1">Approvers and where their email goes</h5>
-    <p class="text-muted small">Everyone who can be asked to act on an asset request, and where an email to them would go. A person with no address gets only the bell notification.</p>
-
-    <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-        <a asp-action="Index" asp-route-filter="all" class="btn btn-sm @(Model.Filter == "all" ? "btn-dark" : "btn-outline-dark")">Everyone (@Model.TotalPeople)</a>
-        <a asp-action="Index" asp-route-filter="missing" class="btn btn-sm @(Model.Filter == "missing" ? "btn-danger" : "btn-outline-danger")">No address (@Model.NoAddress)</a>
-        <a asp-action="Index" asp-route-filter="branch" class="btn btn-sm @(Model.Filter == "branch" ? "btn-warning" : "btn-outline-warning")">Branch mailbox only (@Model.BranchAddress)</a>
-        <span class="small text-muted ms-2">Own address: @Model.OwnAddress</span>
+    @* Results over the last 7 days *@
+    <div class="em-grid kpi mb-2">
+        <div class="em-card em-kpi ok"><div class="em-kpi-label">Sent</div><div class="em-kpi-value">@Model.Summary.Sent</div><div class="em-kpi-foot">last 7 days, all portals</div></div>
+        <div class="em-card em-kpi @(Model.Summary.Failed > 0 ? "bad" : "")"><div class="em-kpi-label">Failed</div><div class="em-kpi-value">@Model.Summary.Failed</div><div class="em-kpi-foot">@(Model.Summary.Failed > 0 ? "see the reasons in the log" : "nothing failed")</div></div>
+        <div class="em-card em-kpi"><div class="em-kpi-label">Skipped</div><div class="em-kpi-value">@Model.Summary.Skipped</div><div class="em-kpi-foot">no address, or a repeat</div></div>
+        <div class="em-card em-kpi @(Model.ReachablePercent >= 80 ? "ok" : Model.ReachablePercent >= 50 ? "warn" : "bad")"><div class="em-kpi-label">Can be emailed</div><div class="em-kpi-value">@Model.ReachablePercent%</div><div class="em-kpi-foot">@(Model.OwnAddress + Model.BranchAddress) of @Model.TotalPeople approvers</div></div>
     </div>
-
-    @if (Model.People.Count == 0)
+    <p class="em-sub text-muted small mb-1">
+        All portals, last 7 days: @Model.Summary.Sent sent, @Model.Summary.Failed failed, @Model.Summary.Skipped skipped.
+        Systems Portal, last 7 days: @Model.SystemsPortal.Sent sent, @Model.SystemsPortal.Failed failed, @Model.SystemsPortal.Skipped skipped.
+    </p>
+    @if (Model.SystemsPortal.LastStatus == "Failed")
     {
-        <div class="card shadow-sm"><div class="card-body text-center text-muted py-4">No one in this list.</div></div>
+        <div class="em-banner bad mt-2" role="alert">
+            <div>The last Systems Portal email failed (@(Model.SystemsPortal.LastAt?.ToLocalTime().ToString("MMM d, h:mm tt"))). Reason: @Model.SystemsPortal.LastDetail</div>
+        </div>
     }
-    else
-    {
-        <div class="card shadow-sm">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" style="font-size:.88rem;">
-                    <thead style="background:#f1f5f9;"><tr><th>Name</th><th>Position</th><th>Department</th><th>Branch</th><th>Asked to act as</th><th>Email goes to</th></tr></thead>
-                    <tbody>
+
+    @* Coverage by role *@
+    <section class="em-card mt-3 mb-3" aria-labelledby="emCovTitle">
+        <div class="em-card-head">
+            <h3 id="emCovTitle">Who can be reached, by role</h3>
+            <div class="em-legend">
+                <span><i style="background:#2f9e6b"></i>Own address</span>
+                <span><i style="background:#e8a817"></i>Shared branch mailbox</span>
+                <span><i style="background:#d7dbe1"></i>No address</span>
+            </div>
+        </div>
+        @if (Model.Roles.Count == 0)
+        {
+            <div class="em-empty"><strong>No approvers found.</strong>Nobody holds an approver position in this database yet.</div>
+        }
+        @foreach (var r in Model.Roles)
+        {
+            <div class="em-cov-row">
+                <div class="em-cov-name">@r.Role <span class="text-muted fw-normal small">(@r.Total)</span></div>
+                <div class="em-bar" role="img" aria-label="@r.Role: @r.OwnAddress with their own address, @r.BranchAddress on a branch mailbox, @r.NoAddress with no address">
+                    <span class="own" style="width:@(r.Total == 0 ? 0 : 100.0 * r.OwnAddress / r.Total)%"></span>
+                    <span class="branch" style="width:@(r.Total == 0 ? 0 : 100.0 * r.BranchAddress / r.Total)%"></span>
+                    <span class="none" style="width:@(r.Total == 0 ? 0 : 100.0 * r.NoAddress / r.Total)%"></span>
+                </div>
+                <div class="em-cov-num"><strong>@r.Reachable</strong> of @r.Total reachable</div>
+            </div>
+        }
+    </section>
+
+    @* People *@
+    <section class="em-card" id="people" aria-labelledby="emPeopleTitle">
+        <div class="em-card-head">
+            <div>
+                <h3 id="emPeopleTitle">Approvers and where their email goes</h3>
+                <div class="em-sub">Everyone who can be asked to act on an asset request. A person with no address gets only the bell notification.</div>
+            </div>
+        </div>
+        <div class="em-filterbar">
+            <div class="em-chips" role="group" aria-label="Filter people">
+                <a class="em-chip @(Model.Filter == "all" ? "active" : "")" asp-action="Index" asp-route-filter="all" asp-fragment="people">Everyone <span class="em-count">@Model.TotalPeople</span></a>
+                <a class="em-chip @(Model.Filter == "missing" ? "active" : "")" asp-action="Index" asp-route-filter="missing" asp-fragment="people">No address <span class="em-count">@Model.NoAddress</span></a>
+                <a class="em-chip @(Model.Filter == "branch" ? "active" : "")" asp-action="Index" asp-route-filter="branch" asp-fragment="people">Branch mailbox only <span class="em-count">@Model.BranchAddress</span></a>
+                <a class="em-chip @(Model.Filter == "own" ? "active" : "")" asp-action="Index" asp-route-filter="own" asp-fragment="people">Own address <span class="em-count">@Model.OwnAddress</span></a>
+            </div>
+            <div class="em-search" style="flex:1 1 15rem; max-width:20rem;">
+                <label for="emPeopleSearch" class="visually-hidden">Search these people</label>
+                <input id="emPeopleSearch" type="search" class="form-control form-control-sm" placeholder="Search name, position, department..." autocomplete="off" />
+            </div>
+        </div>
+
+        @if (Model.People.Count == 0)
+        {
+            <div class="em-empty"><strong>No one in this list.</strong>@(Model.Filter == "missing" ? "Everyone has an address on file." : "Try another filter.")</div>
+        }
+        else
+        {
+            <div class="em-table-wrap">
+                <table class="em-table">
+                    <caption class="visually-hidden">@filterTitle, and where an email to each would go</caption>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Position</th><th scope="col">Department</th><th scope="col">Branch</th><th scope="col">Asked to act as</th><th scope="col">Email goes to</th></tr></thead>
+                    <tbody id="emPeopleBody">
                         @foreach (var p in Model.People)
                         {
-                            <tr>
-                                <td class="fw-semibold">@p.Name</td>
+                            <tr data-search="@((p.Name + " " + p.Position + " " + p.Department + " " + p.Branch + " " + p.Roles + " " + p.Address).ToLowerInvariant())">
+                                <td class="em-name">@p.Name</td>
                                 <td>@p.Position</td>
                                 <td>@p.Department</td>
                                 <td>@p.Branch</td>
-                                <td>@p.Roles</td>
+                                <td>@foreach (var role in ReadRoles(p.Roles)) { <span class="em-role">@role</span> }</td>
                                 <td>
                                     @if (p.Source == "Own") { <span>@p.Address</span> }
-                                    else if (p.Source == "Branch") { <span class="text-warning-emphasis">@p.Address</span> <span class="badge bg-warning text-dark">branch mailbox</span> }
-                                    else { <span class="badge bg-danger">no address on file</span> }
+                                    else if (p.Source == "Branch") { <span>@p.Address</span> <span class="em-pill warn">branch mailbox</span> }
+                                    else { <span class="em-pill bad">no address on file</span> }
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-    }
+            <div class="em-pager">
+                <span class="em-sub text-muted small" id="emPeopleCount" aria-live="polite">@Model.People.Count shown</span>
+                <span class="em-sub text-muted small">Branch mailboxes receive a short email with the request number and a link only.</span>
+            </div>
+        }
+    </section>
 </div>
+
+@* Confirm the switch *@
+<div class="modal fade" id="emSwitchModal" tabindex="-1" aria-labelledby="emSwitchModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" asp-action="SetEnabled" method="post">
+            <input type="hidden" name="enabled" value="@(Model.Enabled ? "false" : "true")" />
+            <div class="modal-header">
+                <h5 class="modal-title" id="emSwitchModalTitle">@(Model.Enabled ? "Switch email off?" : "Switch email on?")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                @if (Model.Enabled)
+                {
+                    <p class="mb-0">Approvers will stop getting emails and will get only the bell notification.</p>
+                }
+                else
+                {
+                    <p>Approvers will start receiving emails as requests reach them.</p>
+                    <p class="mb-0 small text-muted">@(Model.LastTest?.Status == "Sent" ? "A test email has been delivered to the mail server, so it is ready." : "No successful test email yet. It is safer to send one first on the Preview and test tab.")</p>
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn @(Model.Enabled ? "btn-secondary" : "btn-danger")">@(Model.Enabled ? "Yes, switch off" : "Yes, switch on")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById('emPeopleSearch');
+            var body = document.getElementById('emPeopleBody');
+            if (!input || !body) return;
+            var counter = document.getElementById('emPeopleCount');
+            input.addEventListener('input', function () {
+                var q = input.value.trim().toLowerCase();
+                var rows = body.querySelectorAll('tr'), shown = 0;
+                rows.forEach(function (tr) {
+                    var match = !q || (tr.getAttribute('data-search') || '').indexOf(q) !== -1;
+                    tr.style.display = match ? '' : 'none';
+                    if (match) shown++;
+                });
+                if (counter) counter.textContent = shown + ' shown' + (q ? ' of ' + rows.length : '');
+            });
+        })();
+    </script>
+}

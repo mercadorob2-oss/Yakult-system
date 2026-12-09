@@ -9,8 +9,12 @@ namespace Yakult.SystemsPortal.Controllers;
 /// <summary>
 /// "Request Forms": the landing page that lists the forms employees can submit and the status of
 /// their own requests. New forms for other departments are added to <see cref="RequestFormCatalog"/>.
+///
+/// The page itself is open to everyone, so a visitor can see what forms exist before signing in. Each form (in
+/// <see cref="AssetRequestController"/>) still requires a sign-in: opening one sends the visitor to the login page,
+/// and the login brings them back to that form.
 /// </summary>
-[Authorize]
+[AllowAnonymous]
 [Route("RequestForms")]
 public sealed class RequestFormsController : Controller
 {
@@ -31,6 +35,11 @@ public sealed class RequestFormsController : Controller
     public async Task<IActionResult> Index(string? demoAs = null)
     {
         ViewData["Title"] = "Request Forms";
+
+        // A visitor who is not signed in sees the forms that exist, and nothing personal.
+        if (User.Identity?.IsAuthenticated != true)
+            return View(new RequestFormsIndexViewModel { IsSignedOut = true });
+
         if (_demo.IsEnabled(HttpContext) && (demoAs == "ad" || demoAs == "employee"))
             HttpContext.Session.SetString(DemoAsKey, demoAs);
 

@@ -6,6 +6,7 @@
     var groups = RequestFormCatalog.Groups;
     int formCount = RequestFormCatalog.FormCount;
     var requests = Model.Requests;
+    bool signedOut = Model.IsSignedOut;
     int approved = requests.Count(r => r.Status == AssetRequestStatus.Approved);
     string Group(string status) => AssetRequestStatus.IsOpen(status) ? "open" : status == AssetRequestStatus.Approved ? "approved" : "closed";
     string IconPath(string icon) => icon switch
@@ -23,7 +24,7 @@
             <span class="portal-eyebrow">Services</span>
             <h1>Request Forms</h1>
             <p>Submit a request to a Yakult department and follow it from approval to completion.</p>
-            @if (Model.Requester != null)
+            @if (Model.Requester != null || signedOut)
             {
                 <form class="faq-search" role="search" onsubmit="return false;">
                     <label class="sr-only" for="formSearch">Search request forms</label>
@@ -66,13 +67,24 @@
             <div class="rf-alert rf-alert--success" role="status">@success</div>
         }
 
+        @if (signedOut)
+        {
+            <div class="rf-alert rf-alert--info" role="status">
+                <span>
+                    You can look through the forms below without signing in. You will be asked to sign in when you open one,
+                    and you will come straight back to it afterwards.
+                </span>
+                <a class="rf-signin" asp-controller="Home" asp-action="Login" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Sign in now</a>
+            </div>
+        }
+
         @if (!string.IsNullOrWhiteSpace(Model.NotLinkedMessage))
         {
             <div class="rf-alert rf-alert--info" role="alert">@Model.NotLinkedMessage</div>
         }
         else
         {
-            @if (Model.Requester!.IsAdAccount)
+            @if (Model.Requester?.IsAdAccount == true)
             {
                 <div class="rf-alert rf-alert--info" role="status">
                     <span>
@@ -110,7 +122,7 @@
                                                 <span>@f.Summary</span>
                                                 <small>@f.Flow</small>
                                             </span>
-                                            <span class="rf-dept__go">Open <span aria-hidden="true">&rarr;</span></span>
+                                            <span class="rf-dept__go">@(signedOut ? "Sign in to open" : "Open") <span aria-hidden="true">&rarr;</span></span>
                                         </a>
                                     </li>
                                 }
@@ -119,6 +131,8 @@
                     }
                 </div>            </section>
 
+            @if (!signedOut)
+            {
             <section id="my-requests" aria-labelledby="myHeading">
                 <div class="rf-section-title">
                     <h2 id="myHeading">My requests</h2>
@@ -172,6 +186,7 @@
                     </div>
                 }
             </section>
+            }
         }
     </div>
 </main>
