@@ -26,8 +26,8 @@ public static class RequestFormsDemo
         string? DecidedItem, int? DecidedQty, string Reason, int DaysAgo, bool HasAssessment,
         bool ManagerSigned, bool ComptrollerSigned, bool ManagerRejected, bool ManagerStepSkipped, string? RejectionReason);
 
-    // Requests -1 and -7 were made by someone who holds an approver position, so the Supervisor step was skipped.
-    private static readonly HashSet<int> SupervisorSkipped = new() { -1, -7 };
+    // Request -1 was made by a Supervisor, so the Supervisor step is skipped. A Manager's request (-7) still has a Supervisor step.
+    private static readonly HashSet<int> SupervisorSkipped = new() { -1 };
 
     // -9 was rejected by the department Supervisor, -10 by IT. Neither got any further.
     private static readonly HashSet<int> RejectedBySupervisor = new() { -9 };
@@ -40,7 +40,7 @@ public static class RequestFormsDemo
         new(-1, "New", AssetRequestStatus.PendingIT, "Desktop computer for a new accounting staff member", null, null, null, null,
             "A new hire starts next month and has no workstation. (Requested by a Supervisor, so the Supervisor step was skipped.)", 1, false, false, false, false, false, null),
         new(-2, "Replacement", AssetRequestStatus.PendingManager, "Replacement for Lenovo ThinkPad E14 Gen7 (Laptop)", "Lenovo ThinkPad E14 Gen7 (Laptop)", "SPF5TKH66",
-            "Lenovo ThinkPad E14 Gen7 (Laptop)", 1, "The screen is cracked and the laptop no longer turns on.", 2, true, false, false, false, false, null),
+            null, null, "The screen is cracked and the laptop no longer turns on.", 2, false, false, false, false, false, null),
         new(-3, "New", AssetRequestStatus.PendingComptroller, "Wireless presenter and clicker", null, null,
             "Logitech R500 presenter", 2, "Needed for the branch training sessions.", 4, false, true, false, false, false, null),
         new(-4, "Replacement", AssetRequestStatus.Approved, "Replacement for BACKUP UPS APC 650", "BACKUP UPS APC 650", "5B1837T42805",
@@ -156,53 +156,90 @@ public static class RequestFormsDemo
             }
         }
 
-        // The department Supervisor signs first (step 1), unless the requester holds an approver position.
+        // The department Supervisor signs first (step 1). A Supervisor's own request skips this step.
+        // Trail order: 1 Supervisor, 2 Manager, 3 IT, 4 IT Manager, 5 Comptroller. A skipped step has no row.
+        bool rejectedBySupervisor = RejectedBySupervisor.Contains(s.Id);
+        bool rejectedByIt = RejectedByIt.Contains(s.Id);
+        bool rejectedByManager = s.ManagerRejected;
+
         if (s.Status != AssetRequestStatus.PendingSupervisor && s.Status != AssetRequestStatus.Cancelled && !SupervisorSkipped.Contains(s.Id))
         {
-            bool rejectedHere = RejectedBySupervisor.Contains(s.Id);
             d.Steps.Add(new AssetRequestStep
             {
                 StepOrder = 1,
                 Role = "Supervisor",
-                Decision = rejectedHere ? "Rejected" : "Approved",
+                Decision = rejectedBySupervisor ? "Rejected" : "Approved",
                 ApproverName = "Demo Supervisor",
-                Remarks = rejectedHere ? s.RejectionReason : "Approved for the department.",
+                Remarks = rejectedBySupervisor ? s.RejectionReason : "Approved for the department.",
                 DecidedAt = created.AddHours(3)
             });
         }
 
-        bool endedEarly = RejectedBySupervisor.Contains(s.Id) || RejectedByIt.Contains(s.Id);
-        // Every request that got past IT carries the IT review (step 2).
-        if (!endedEarly && s.Status is AssetRequestStatus.PendingManager or AssetRequestStatus.PendingComptroller
-                     or AssetRequestStatus.Approved or AssetRequestStatus.Rejected)
+        // The Manager signs before IT. The row exists once the request reached this step, unless the requester is a
+        // Manager (the step is skipped) or the Supervisor rejected the request before it got here.
+        bool reachedManager = rejectedByManager || rejectedByIt || s.Status is AssetRequestStatus.PendingManager
+                              or AssetRequestStatus.PendingIT or AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved;
+        if (!rejectedBySupervisor && !s.ManagerStepSkipped && reachedManager)
         {
+            bool managerPending = s.Status == AssetRequestStatus.PendingManager;
             d.Steps.Add(new AssetRequestStep
             {
                 StepOrder = 2,
+                Role = "Manager",
+                Decision = rejectedByManager ? "Rejected" : managerPending ? "Pending" : "Approved",
+                ApproverName = managerPending ? null : "Demo Manager",
+                Remarks = rejectedByManager ? s.RejectionReason : managerPending ? null : "Approved for the department.",
+                DecidedAt = managerPending ? null : created.AddDays(1)
+            });
+        }
+
+        // The IT Secretary decides the item after the Manager. Requests that reached IT have this row.
+        if (s.Status is AssetRequestStatus.PendingIT or AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved)
+        {
+            d.Steps.Add(new AssetRequestStep
+            {
+                StepOrder = 3,
+                Role = "ITSecretary",
+                Decision = "Approved",
+                ApproverName = "Demo IT Secretary",
+                Remarks = "Item decided.",
+                DecidedAt = created.AddHours(4)
+            });
+        }
+
+        // IT reviews after the IT Secretary. Its row exists once IT has signed, so only requests past IT have it.
+        if (s.Status is AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved)
+        {
+            d.Steps.Add(new AssetRequestStep
+            {
+                StepOrder = 4,
                 Role = "IT",
                 Decision = "Approved",
                 ApproverName = "IT Supervisor (demo)",
                 DecidedAt = created.AddHours(5)
             });
         }
-        if (!endedEarly && !s.ManagerStepSkipped)
+
+        // The IT Manager signs after IT and before the Comptroller. Requests that passed IT have this row.
+        if (s.Status is AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved)
         {
             d.Steps.Add(new AssetRequestStep
             {
-                StepOrder = 3,
-                Role = "Manager",
-                Decision = s.ManagerRejected ? "Rejected" : s.ManagerSigned ? "Approved" : "Pending",
-                ApproverName = s.ManagerRejected || s.ManagerSigned ? "Demo Manager" : null,
-                Remarks = s.ManagerRejected ? s.RejectionReason : s.ManagerSigned ? "Approved for the department." : null,
-                DecidedAt = s.ManagerRejected || s.ManagerSigned ? created.AddDays(1) : null
+                StepOrder = 5,
+                Role = "ITManager",
+                Decision = "Approved",
+                ApproverName = "Demo IT Manager",
+                Remarks = "Reviewed after IT.",
+                DecidedAt = created.AddHours(8)
             });
         }
 
-        if (!endedEarly && !s.ManagerRejected && s.Status != AssetRequestStatus.Cancelled && s.Status != AssetRequestStatus.PendingIT)
+        // The Comptroller signs last, after the IT Manager.
+        if (s.Status is AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved)
         {
             d.Steps.Add(new AssetRequestStep
             {
-                StepOrder = 4,
+                StepOrder = 6,
                 Role = "Comptroller",
                 Decision = s.ComptrollerSigned ? "Approved" : "Pending",
                 ApproverName = s.ComptrollerSigned ? "Demo Comptroller" : null,
@@ -211,6 +248,19 @@ public static class RequestFormsDemo
             });
         }
 
+        // Materials records the purchase request last. Approved samples have this row.
+        if (s.Status == AssetRequestStatus.Approved)
+        {
+            d.Steps.Add(new AssetRequestStep
+            {
+                StepOrder = 7,
+                Role = "Materials",
+                Decision = "Approved",
+                ApproverName = "Demo Materials",
+                Remarks = "Purchase request recorded.",
+                DecidedAt = created.AddDays(3)
+            });
+        }
         // Approved samples show where they stand in Asset Management.
         if (s.Status == AssetRequestStatus.Approved)
         {

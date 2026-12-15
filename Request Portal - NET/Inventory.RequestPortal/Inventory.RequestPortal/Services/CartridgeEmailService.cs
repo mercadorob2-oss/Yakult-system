@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Inventory.RequestPortal.Models;
 using Inventory.RequestPortal.Models.ViewModels;
+using Inventory.RequestPortal.Repositories;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -30,15 +31,18 @@ namespace Inventory.RequestPortal.Services
         private readonly IConnectionStringProvider _connectionStringProvider;
         private readonly IConfiguration _configuration;
         private readonly ILogger<CartridgeEmailService> _logger;
+        private readonly IAssetEmailRepository _mailPause;
 
         public CartridgeEmailService(
             IConnectionStringProvider connectionStringProvider,
             IConfiguration configuration,
-            ILogger<CartridgeEmailService> logger)
+            ILogger<CartridgeEmailService> logger,
+            IAssetEmailRepository mailPause)
         {
             _connectionStringProvider = connectionStringProvider;
             _configuration = configuration;
             _logger = logger;
+            _mailPause = mailPause;
         }
 
         // ── Public API ─────────────────────────────────────────────────────────────
@@ -379,6 +383,12 @@ namespace Inventory.RequestPortal.Services
 
         private async Task SendEmailAsync(string to, string subject, string htmlBody)
         {
+            if (await _mailPause.IsMailPausedAsync())
+            {
+                _logger.LogWarning("CartridgeEmailService: mail sending is paused on the SMTP server page - email to {Recipient} not sent", to);
+                return;
+            }
+
             var smtpSection = _configuration.GetSection("Smtp");
 
             string host = smtpSection["Host"];

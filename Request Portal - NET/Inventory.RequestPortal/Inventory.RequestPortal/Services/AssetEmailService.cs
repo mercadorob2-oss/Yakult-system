@@ -139,6 +139,7 @@ namespace Inventory.RequestPortal.Services
             {
                 if (message.UserIds.Count == 0) return;
                 if (!await IsEnabledAsync()) return;
+                if (await _repo.IsMailPausedAsync()) return;
 
                 var recipients = await _repo.ResolveRecipientsAsync(message.UserIds);
                 var req = message.Request;
@@ -224,6 +225,9 @@ namespace Inventory.RequestPortal.Services
 
             var sample = BuildSample(kind);
             if (sample == null) return "Choose one of the emails from the list.";
+
+            if (await _repo.IsMailPausedAsync())
+                return "Mail sending is paused on the SMTP server page. Resume it there before sending a test.";
 
             // The test goes to the typed address, not to the administrator, so the log names no recipient user.
             var entry = new AssetEmailLogEntry

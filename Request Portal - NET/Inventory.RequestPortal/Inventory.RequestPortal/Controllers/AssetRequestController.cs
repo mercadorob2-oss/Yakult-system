@@ -79,7 +79,7 @@ namespace Inventory.RequestPortal.Controllers
         private static string NormalizeRole(string? role)
         {
             string r = (role ?? string.Empty).Trim().ToLowerInvariant();
-            return r is AssetRole.Supervisor or AssetRole.IT or AssetRole.Manager or AssetRole.Comptroller ? r : string.Empty;
+            return r is AssetRole.Supervisor or AssetRole.IT or AssetRole.Manager or AssetRole.ITSecretary or AssetRole.ITManager or AssetRole.Materials or AssetRole.Comptroller ? r : string.Empty;
         }
 
         private static string? FirstAllowedRole(AssetAccessInfo access)
@@ -87,6 +87,9 @@ namespace Inventory.RequestPortal.Controllers
             if (access.CanUse(AssetRole.IT)) return AssetRole.IT;
             if (access.CanUse(AssetRole.Supervisor)) return AssetRole.Supervisor;
             if (access.CanUse(AssetRole.Manager)) return AssetRole.Manager;
+            if (access.CanUse(AssetRole.ITManager)) return AssetRole.ITManager;
+            if (access.CanUse(AssetRole.ITSecretary)) return AssetRole.ITSecretary;
+            if (access.CanUse(AssetRole.Materials)) return AssetRole.Materials;
             if (access.CanUse(AssetRole.Comptroller)) return AssetRole.Comptroller;
             return null;
         }
@@ -122,6 +125,9 @@ namespace Inventory.RequestPortal.Controllers
                 vm.PendingIT = it;
                 vm.PendingManager = mgr;
                 vm.PendingComptroller = comp;
+                vm.PendingITManager = await _repo.GetQueueCountAsync(AssetRole.ITManager, actor, access);
+                vm.PendingITSecretary = await _repo.GetQueueCountAsync(AssetRole.ITSecretary, actor, access);
+                vm.PendingMaterials = await _repo.GetQueueCountAsync(AssetRole.Materials, actor, access);
             }
 
             return View(vm);
@@ -177,7 +183,7 @@ namespace Inventory.RequestPortal.Controllers
             string r = NormalizeRole(role);
             if (r.Length == 0)
             {
-                foreach (var candidate in new[] { AssetRole.Supervisor, AssetRole.IT, AssetRole.Manager, AssetRole.Comptroller })
+                foreach (var candidate in new[] { AssetRole.Supervisor, AssetRole.Manager, AssetRole.ITSecretary, AssetRole.IT, AssetRole.ITManager, AssetRole.Materials, AssetRole.Comptroller })
                 {
                     if (access.CanUse(candidate) && AssetRole.StatusFor(candidate) == request.Status) { r = candidate; break; }
                 }
@@ -274,15 +280,16 @@ namespace Inventory.RequestPortal.Controllers
             if (!result.Success)
             {
                 TempData["ErrorMessage"] = result.Error;
-                return RedirectToAction(nameof(Details), new { id = input.AssetRequestId, role = AssetRole.IT });
+                return RedirectToAction(nameof(Details), new { id = input.AssetRequestId, role = string.Equals(input.Role, AssetRole.ITSecretary, StringComparison.OrdinalIgnoreCase) ? AssetRole.ITSecretary : AssetRole.IT });
             }
 
             _logger.LogInformation("[AssetRequest] User {UserId} completed IT review of {Number} -> {Status}",
                 actor.UserId, result.RequestNumber, result.NewStatus);
             await NotifyAsync(result, actor);
 
+            string queueRole = string.Equals(input.Role, AssetRole.ITSecretary, StringComparison.OrdinalIgnoreCase) ? AssetRole.ITSecretary : AssetRole.IT;
             TempData["SuccessMessage"] = $"{result.RequestNumber} reviewed. It is now: {AssetRequestStatus.Display(result.NewStatus)}.";
-            return RedirectToAction(nameof(Queue), new { role = AssetRole.IT });
+            return RedirectToAction(nameof(Queue), new { role = queueRole });
         }
 
         // ── Approve (Manager / Comptroller) ──────────────────────────────────
@@ -318,9 +325,13 @@ namespace Inventory.RequestPortal.Controllers
 
             TempData["SuccessMessage"] = result.NewStatus switch
             {
-                AssetRequestStatus.Approved => $"{result.RequestNumber} approved and signed. This was the final approval.",
+                AssetRequestStatus.Approved => $"{result.RequestNumber} approved and signed. PR {input.PurchaseRequestNo?.Trim()} is recorded. This was the final approval.",
+                AssetRequestStatus.PendingMaterials => $"{result.RequestNumber} approved and signed. It now goes to Materials for the purchase request.",
+                AssetRequestStatus.PendingManager => $"{result.RequestNumber} approved and signed. It now goes to the department Manager.",
                 AssetRequestStatus.PendingIT => $"{result.RequestNumber} approved and signed. It now goes to IT for review.",
-                _ => $"{result.RequestNumber} approved and signed. It now goes to the {AssetRequestStatus.Display(result.NewStatus).Replace("Pending ", string.Empty)}."
+                AssetRequestStatus.PendingITManager => $"{result.RequestNumber} approved and signed. It now goes to the IT Manager.",
+                AssetRequestStatus.PendingComptroller => $"{result.RequestNumber} approved and signed. It now goes to the Comptroller for the final approval.",
+                _ => $"{result.RequestNumber} approved and signed."
             };
             return RedirectToAction(nameof(Queue), new { role });
         }

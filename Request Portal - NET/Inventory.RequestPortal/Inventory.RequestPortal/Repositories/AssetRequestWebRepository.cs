@@ -29,6 +29,8 @@ namespace Inventory.RequestPortal.Repositories
     {
         Task<AssetAccessInfo> GetAccessAsync(AssetActor actor);
         Task<(int PendingSupervisor, int PendingIT, int PendingManager, int PendingComptroller)> GetPendingCountsAsync(AssetActor actor, AssetAccessInfo access);
+        /// <summary>Pending requests in one role's queue (used for the IT Manager card).</summary>
+        Task<int> GetQueueCountAsync(string role, AssetActor actor, AssetAccessInfo access);
         Task<List<AssetRequestViewModel>> GetQueueAsync(string role, AssetActor actor, AssetAccessInfo access);
         Task<AssetRequestViewModel?> GetByIdAsync(int assetRequestId, bool includeSignatures);
         Task<List<AssetLookupOption>> GetConditionsAsync();
@@ -94,10 +96,10 @@ namespace Inventory.RequestPortal.Repositories
                 SELECT CASE
                     WHEN (NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.AssetRequestApproval') AND name = 'CK_AssetRequestApproval_Role')
                           OR EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.AssetRequestApproval') AND name = 'CK_AssetRequestApproval_Role'
-                                       AND definition LIKE '%''IT''%' AND definition LIKE '%''Supervisor''%'))
+                                       AND definition LIKE '%''IT''%' AND definition LIKE '%''Supervisor''%' AND definition LIKE '%ITManager%' AND definition LIKE '%ITSecretary%' AND definition LIKE '%Materials%'))
                      AND (NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.AssetRequest') AND name = 'CK_AssetRequest_Status')
                           OR EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.AssetRequest') AND name = 'CK_AssetRequest_Status'
-                                       AND definition LIKE '%PendingSupervisor%'))
+                                       AND definition LIKE '%PendingSupervisor%' AND definition LIKE '%PendingITManager%' AND definition LIKE '%PendingITSecretary%' AND definition LIKE '%PendingMaterials%'))
                     THEN 1 ELSE 0 END", con);
             _chainAllowed = Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 1;
             _chainCheckedAt = DateTime.UtcNow;
@@ -159,7 +161,23 @@ namespace Inventory.RequestPortal.Repositories
                         info.IsSupervisor = anyApproverTitle;
                         info.IsIT = actor.IsDeveloper || (actor.IsITDepartment && isSupervisorTitle);
                         info.IsITManager = actor.IsITDepartment && isManagerTitle;
+                        info.IsITSecretary = actor.IsITDepartment && IsSecretaryPosition(actor.Position);
                     }
+                }
+
+                // Materials Section employees who hold an approver title (any role) sign the Materials step.
+                const string materialsSql = @"
+                    SELECT CASE WHEN EXISTS (
+                        SELECT 1 FROM dbo.Employee e
+                        JOIN dbo.Department d ON d.DeptId = e.DeptId AND d.Name = 'Materials Section'
+                        JOIN dbo.ApprovalRoleTitle art
+                          ON art.IsActive = 1
+                         AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position)))
+                        WHERE e.EmpId = @EmpId AND ISNULL(e.Active, 1) = 1) THEN 1 ELSE 0 END";
+                using (var mat = new SqlCommand(materialsSql, con))
+                {
+                    mat.Parameters.AddWithValue("@EmpId", actor.EmployeeId.Value);
+                    info.IsMaterials = Convert.ToInt32(await mat.ExecuteScalarAsync()) == 1;
                 }
 
                 string compSql = $@"
@@ -199,6 +217,10 @@ namespace Inventory.RequestPortal.Repositories
 
         // ── Queues ───────────────────────────────────────────────────────────
 
+        /// <summary>The IT Secretary is an IT department employee whose position is Secretary.</summary>
+        private static bool IsSecretaryPosition(string? position) =>
+            string.Equals((position ?? string.Empty).Trim(), "Secretary", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>WHERE fragment for one role's pending queue. Parameters are added by the caller.</summary>
         private static string QueueWhere(string role, bool seeAll, bool itManager) => role switch
         {
@@ -212,6 +234,9 @@ namespace Inventory.RequestPortal.Repositories
                 : itManager
                     ? "r.Status = 'PendingManager' AND ISNULL(r.RequesterEmpId, 0) <> ISNULL(@EmpId, -1)"
                     : "r.Status = 'PendingManager' AND r.ComId = @ComId AND r.BranchId = @BranchId AND r.DepartmentId = @DeptId AND ISNULL(r.RequesterEmpId, 0) <> ISNULL(@EmpId, -1)",
+            AssetRole.ITManager => "r.Status = 'PendingITManager' AND ISNULL(r.RequesterEmpId, 0) <> ISNULL(@EmpId, -1)",
+            AssetRole.ITSecretary => "r.Status = 'PendingITSecretary' AND ISNULL(r.RequesterEmpId, 0) <> ISNULL(@EmpId, -1)",
+            AssetRole.Materials => "r.Status = 'PendingMaterials' AND ISNULL(r.RequesterEmpId, 0) <> ISNULL(@EmpId, -1)",
             AssetRole.Comptroller => "r.Status = 'PendingComptroller' AND ISNULL(r.RequesterEmpId, 0) <> ISNULL(@EmpId, -1)",
             _ => "1 = 0"
         };
@@ -244,6 +269,17 @@ namespace Inventory.RequestPortal.Repositories
             int mgr  = await CountRole(AssetRole.Manager);
             int comp = await CountRole(AssetRole.Comptroller);
             return (sup, it, mgr, comp);
+        }
+
+        public async Task<int> GetQueueCountAsync(string role, AssetActor actor, AssetAccessInfo access)
+        {
+            if (!access.CanUse(role)) return 0;
+            using var con = new SqlConnection(_conn.GetConnectionString());
+            await con.OpenAsync();
+            string sql = $"SELECT COUNT(*) FROM dbo.AssetRequest r WHERE {QueueWhere(role, actor.IsDeveloper, access.IsITManager)}";
+            using var cmd = new SqlCommand(sql, con);
+            AddActorParams(cmd, actor);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
         }
 
         public async Task<List<AssetRequestViewModel>> GetQueueAsync(string role, AssetActor actor, AssetAccessInfo access)
@@ -358,8 +394,12 @@ namespace Inventory.RequestPortal.Repositories
 
         public async Task<AssetStepResult> SaveItDecisionAsync(AssetItDecisionInput input, AssetActor actor, AssetAccessInfo access)
         {
-            if (!access.CanUse(AssetRole.IT))
-                return AssetStepResult.Fail("You do not have permission to review asset requests as IT.");
+            bool secretary = string.Equals(input.Role, AssetRole.ITSecretary, StringComparison.OrdinalIgnoreCase);
+            string expected = secretary ? AssetRequestStatus.PendingITSecretary : AssetRequestStatus.PendingIT;
+            if (!access.CanUse(secretary ? AssetRole.ITSecretary : AssetRole.IT))
+                return AssetStepResult.Fail(secretary
+                    ? "You do not have permission to decide the item as IT Secretary."
+                    : "You do not have permission to review asset requests as IT.");
 
             // The e-signature is mandatory: without it the request cannot go to the next stage.
             if (string.IsNullOrWhiteSpace(input.SignatureData))
@@ -370,7 +410,7 @@ namespace Inventory.RequestPortal.Repositories
                 return AssetStepResult.Fail("The signature was not in a valid format.");
             string itSigSource = string.Equals(input.SignatureSource, "upload", StringComparison.OrdinalIgnoreCase) ? "upload" : "draw";
             if (!await SupportsApprovalChainAsync())
-                return AssetStepResult.Fail("IT e-signatures are not switched on yet. Ask the database administrator to run Migration_AssetRequest_AddSupervisorStep.sql.");
+                return AssetStepResult.Fail("IT e-signatures are not switched on yet. Ask the database administrator to run Migration_AssetRequest_AddSupervisorStep.sql, Migration_AssetRequest_ITManagerStep.sql and Migration_AssetRequest_MaterialsAndSecretary.sql.");
 
             using var con = new SqlConnection(_conn.GetConnectionString());
             await con.OpenAsync();
@@ -380,10 +420,18 @@ namespace Inventory.RequestPortal.Repositories
             {
                 var header = await LoadHeaderAsync(con, tx, input.AssetRequestId);
                 if (header == null) return AssetStepResult.Fail("The request was not found.");
-                if (header.Status != AssetRequestStatus.PendingIT)
-                    return AssetStepResult.Fail("This request is no longer waiting for IT review.");
+                if (header.Status != expected)
+                    return AssetStepResult.Fail(secretary
+                        ? "This request is no longer waiting for the IT Secretary's decision."
+                        : "This request is no longer waiting for IT review.");
                 if (IsOwnRequest(actor, header.RequesterEmpId))
                     return AssetStepResult.Fail("You cannot review your own request.");
+
+                // The Manager signs before IT. A request from a non-Manager without a Manager approval waits at the Manager
+                // step. Requests filed before the Manager step moved in front of IT are moved there by
+                // Migration_AssetRequest_ManagerBeforeIT.sql.
+                if (!header.RequesterIsManager && !await HasSignedAsync(con, tx, input.AssetRequestId, "Manager"))
+                    return AssetStepResult.Fail("The Manager must approve this request before IT can review it.");
 
                 // Existing lines of this request, so a posted id cannot touch another request's rows.
                 var lines = new List<(int Id, string Desc, int Qty)>();
@@ -401,7 +449,7 @@ namespace Inventory.RequestPortal.Repositories
                 // A replacement can cover several assets. Each one is assessed on its own: condition, recommendation and findings.
                 // The request-level fields are still accepted for a single asset, for scripts and older pages.
                 var assessments = new List<(int ItemId, int? ConditionId, string Findings, string Recommendation)>();
-                if (isReplacement)
+                if (isReplacement && !secretary)
                 {
                     for (int n = 0; n < lines.Count; n++)
                     {
@@ -459,16 +507,17 @@ namespace Inventory.RequestPortal.Repositories
                     await ins.ExecuteNonQueryAsync();
                 }
 
-                // The IT signature, stored as step 2 of the approval trail (Supervisor 1, IT 2, Manager 3, Comptroller 4).
+                // The IT signature, stored as step 3 of the approval trail (Supervisor 1, Manager 2, IT 3, Comptroller 4).
                 using (var sig = new SqlCommand(@"
                     INSERT INTO dbo.AssetRequestApproval
                         (AssetRequestId, StepOrder, ApprovalRole, Decision, ApproverUserId, ApproverEmpId, DecidedAt, IpAddress,
                          SignatureData, SignatureSource, SignatureFileName, SignerPosition, SignerCompany, SignerBranch)
-                    VALUES (@Id, @Step, 'IT', 'Approved', @UserId, @EmpId, SYSUTCDATETIME(), @Ip,
+                    VALUES (@Id, @Step, @Role, 'Approved', @UserId, @EmpId, SYSUTCDATETIME(), @Ip,
                             @SigData, @SigSource, @SigFile, @SignerPos, @SignerCom, @SignerBranch)", con, tx))
                 {
                     sig.Parameters.AddWithValue("@Id", input.AssetRequestId);
-                    sig.Parameters.AddWithValue("@Step", AssetStep.IT);
+                    sig.Parameters.AddWithValue("@Step", secretary ? AssetStep.ITSecretary : AssetStep.IT);
+                    sig.Parameters.AddWithValue("@Role", secretary ? "ITSecretary" : "IT");
                     sig.Parameters.AddWithValue("@UserId", actor.UserId);
                     sig.Parameters.AddWithValue("@EmpId", (object?)actor.EmployeeId ?? DBNull.Value);
                     sig.Parameters.AddWithValue("@Ip", (object?)Truncate(actor.IpAddress, 45) ?? DBNull.Value);
@@ -481,18 +530,23 @@ namespace Inventory.RequestPortal.Repositories
                     await sig.ExecuteNonQueryAsync();
                 }
 
-                // Route: Manager first, unless the requester is itself a Manager.
-                string next = header.RequesterIsManager ? AssetRequestStatus.PendingComptroller : AssetRequestStatus.PendingManager;
-
-                if (!header.RequesterIsManager)
-                    await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.Manager, "Manager");
-                await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.Comptroller, "Comptroller");
+                // IT review is followed by the IT Manager, then the Comptroller. The Manager has already signed (checked above),
+                // or the requester is a Manager, whose Manager step is skipped. A requester who is an IT Manager skips the
+                // IT Manager step.
+                string next = secretary
+                    ? AssetRequestStatus.PendingIT
+                    : header.RequesterIsITManager ? AssetRequestStatus.PendingComptroller : AssetRequestStatus.PendingITManager;
+                if (next == AssetRequestStatus.PendingITManager)
+                    await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.ITManager, "ITManager");
+                else if (next == AssetRequestStatus.PendingComptroller)
+                    await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.Comptroller, "Comptroller");
 
                 using (var upd = new SqlCommand(@"
                     UPDATE dbo.AssetRequest SET Status = @Next, ModifiedDate = SYSUTCDATETIME()
-                    WHERE AssetRequestId = @Id AND Status = 'PendingIT'", con, tx))
+                    WHERE AssetRequestId = @Id AND Status = @Expected", con, tx))
                 {
                     upd.Parameters.AddWithValue("@Next", next);
+                    upd.Parameters.AddWithValue("@Expected", expected);
                     upd.Parameters.AddWithValue("@Id", input.AssetRequestId);
                     if (await upd.ExecuteNonQueryAsync() == 0)
                     {
@@ -524,7 +578,7 @@ namespace Inventory.RequestPortal.Repositories
         public async Task<AssetStepResult> ApproveAsync(AssetApproveInput input, AssetActor actor, AssetAccessInfo access)
         {
             string role = (input.Role ?? string.Empty).ToLowerInvariant();
-            if (role is not (AssetRole.Supervisor or AssetRole.Manager or AssetRole.Comptroller))
+            if (role is not (AssetRole.Supervisor or AssetRole.Manager or AssetRole.ITManager or AssetRole.Comptroller or AssetRole.Materials))
                 return AssetStepResult.Fail("Unknown approval step.");
             if (!access.CanUse(role))
                 return AssetStepResult.Fail("You do not have permission to approve at this step.");
@@ -537,13 +591,18 @@ namespace Inventory.RequestPortal.Repositories
                 return AssetStepResult.Fail("The signature was not in a valid format.");
             string source = string.Equals(input.SignatureSource, "upload", StringComparison.OrdinalIgnoreCase) ? "upload" : "draw";
 
-            string expected = AssetRole.StatusFor(role)!;
-            string next     = role switch
+            // The Materials step records one purchase request (PR) number for the whole request.
+            string? purchaseRequest = null;
+            if (role == AssetRole.Materials)
             {
-                AssetRole.Supervisor => AssetRequestStatus.PendingIT,
-                AssetRole.Manager    => AssetRequestStatus.PendingComptroller,
-                _                    => AssetRequestStatus.Approved
-            };
+                purchaseRequest = (input.PurchaseRequestNo ?? string.Empty).Trim();
+                if (purchaseRequest.Length == 0)
+                    return AssetStepResult.Fail("Enter the purchase request (PR) number for this request.");
+                if (purchaseRequest.Length > 50)
+                    return AssetStepResult.Fail("The PR number is too long (50 characters maximum).");
+            }
+
+            string expected = AssetRole.StatusFor(role)!;
             string roleName = AssetStep.RoleName(role);
             int step        = AssetStep.Order(roleName);
 
@@ -559,6 +618,13 @@ namespace Inventory.RequestPortal.Repositories
                     return AssetStepResult.Fail("This request is no longer waiting for your approval. It may already have been actioned.");
                 if (IsOwnRequest(actor, header.RequesterEmpId))
                     return AssetStepResult.Fail("You cannot approve your own request.");
+
+                // The Manager step needs a different person from the Supervisor step.
+                if (role == AssetRole.Manager && await SignedByAsync(con, tx, input.AssetRequestId, "Supervisor", actor.UserId))
+                    return AssetStepResult.Fail("You signed the Supervisor step of this request. The Manager step needs a different person.");
+                // The IT Manager step needs a different person from the IT review.
+                if (role == AssetRole.ITManager && await SignedByAsync(con, tx, input.AssetRequestId, "IT", actor.UserId))
+                    return AssetStepResult.Fail("You signed the IT review of this request. The IT Manager step needs a different person.");
                 if (role == AssetRole.Supervisor && !actor.IsDeveloper && !InManagerScope(actor, header))
                     return AssetStepResult.Fail("This request belongs to a different department.");
                 // A department Manager signs for their own department; a Manager in the IT department may sign any request.
@@ -566,6 +632,30 @@ namespace Inventory.RequestPortal.Repositories
                     return AssetStepResult.Fail("This request belongs to a different department.");
 
                 await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, step, roleName);
+
+                // Supervisor -> Manager -> IT -> IT Manager -> Comptroller. A Manager's own request has no Manager step, and
+                // an IT Manager's own request has no IT Manager step. A request that IT had already signed before the IT
+                // Manager step existed (filed under the old order) goes from the Manager to the IT Manager, so the IT Manager
+                // still signs it. The IT Manager signs a request only after the IT review.
+                string next = role switch
+                {
+                    AssetRole.Supervisor => header.RequesterIsManager ? AssetRequestStatus.PendingITSecretary : AssetRequestStatus.PendingManager,
+                    AssetRole.Manager    => await HasSignedAsync(con, tx, input.AssetRequestId, "IT")
+                                                ? (header.RequesterIsITManager ? AssetRequestStatus.PendingComptroller : AssetRequestStatus.PendingITManager)
+                                                : AssetRequestStatus.PendingITSecretary,
+                    AssetRole.ITManager  => AssetRequestStatus.PendingComptroller,
+                    AssetRole.Comptroller => AssetRequestStatus.PendingMaterials,
+                    AssetRole.Materials  => AssetRequestStatus.Approved,
+                    _                    => AssetRequestStatus.Approved
+                };
+                if (next == AssetRequestStatus.PendingManager)
+                    await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.Manager, "Manager");
+                else if (next == AssetRequestStatus.PendingITManager)
+                    await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.ITManager, "ITManager");
+                else if (next == AssetRequestStatus.PendingMaterials)
+                    await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.Materials, "Materials");
+                else if (next == AssetRequestStatus.PendingComptroller)
+                    await EnsureApprovalRowAsync(con, tx, input.AssetRequestId, AssetStep.Comptroller, "Comptroller");
 
                 int? actedFor = role == AssetRole.Comptroller && access.IsComptrollerDelegate ? access.ComptrollerPrimaryEmpId : null;
 
@@ -594,6 +684,23 @@ namespace Inventory.RequestPortal.Repositories
                     {
                         tx.Rollback();
                         return AssetStepResult.Fail("This request was already signed. No changes were made.");
+                    }
+                }
+
+                if (role == AssetRole.Materials)
+                {
+                    using var pr = new SqlCommand(@"
+                        UPDATE dbo.AssetRequest
+                        SET PurchaseRequestNo = @Pr, PurchaseRequestAt = SYSUTCDATETIME(), PurchaseRequestByUserId = @UserId
+                        WHERE AssetRequestId = @Id AND Status = @Expected", con, tx);
+                    pr.Parameters.AddWithValue("@Pr", purchaseRequest!);
+                    pr.Parameters.AddWithValue("@UserId", actor.UserId);
+                    pr.Parameters.AddWithValue("@Id", input.AssetRequestId);
+                    pr.Parameters.AddWithValue("@Expected", expected);
+                    if (await pr.ExecuteNonQueryAsync() == 0)
+                    {
+                        tx.Rollback();
+                        return AssetStepResult.Fail("This request was already processed by someone else.");
                     }
                 }
 
@@ -768,6 +875,43 @@ namespace Inventory.RequestPortal.Repositories
                                       WHERE art.IsActive = 1 AND art.ApprovalRole = 'Supervisor'
                                         AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position))))";
                     break;
+                case AssetRole.ITSecretary:
+                    // Everyone in the IT department whose position is Secretary.
+                    sql = @"
+                        SELECT DISTINCT u.UserId
+                        FROM dbo.[User] u
+                        JOIN dbo.Employee e   ON e.EmpId = u.EmpId
+                        JOIN dbo.Department d ON d.DeptId = e.DeptId
+                        WHERE ISNULL(u.IsActive, 1) = 1 AND ISNULL(e.Active, 1) = 1
+                          AND (d.Name LIKE '%Information Technology%' OR d.Name = 'IT' OR d.Name LIKE 'IT %')
+                          AND UPPER(LTRIM(RTRIM(e.Position))) = 'SECRETARY'";
+                    break;
+                case AssetRole.Materials:
+                    // Materials Section employees who hold an approver title.
+                    sql = @"
+                        SELECT DISTINCT u.UserId
+                        FROM dbo.[User] u
+                        JOIN dbo.Employee e   ON e.EmpId = u.EmpId
+                        JOIN dbo.Department d ON d.DeptId = e.DeptId
+                        WHERE ISNULL(u.IsActive, 1) = 1 AND ISNULL(e.Active, 1) = 1
+                          AND d.Name = 'Materials Section'
+                          AND EXISTS (SELECT 1 FROM dbo.ApprovalRoleTitle art
+                                      WHERE art.IsActive = 1
+                                        AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position))))";
+                    break;
+                case AssetRole.ITManager:
+                    // Managers in the IT department (the IT Manager signs after the IT review).
+                    sql = @"
+                        SELECT DISTINCT u.UserId
+                        FROM dbo.[User] u
+                        JOIN dbo.Employee e   ON e.EmpId = u.EmpId
+                        JOIN dbo.Department d ON d.DeptId = e.DeptId
+                        WHERE ISNULL(u.IsActive, 1) = 1 AND ISNULL(e.Active, 1) = 1
+                          AND (d.Name LIKE '%Information Technology%' OR d.Name = 'IT' OR d.Name LIKE 'IT %')
+                          AND EXISTS (SELECT 1 FROM dbo.ApprovalRoleTitle art
+                                      WHERE art.IsActive = 1 AND art.ApprovalRole = 'Manager'
+                                        AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position))))";
+                    break;
                 case AssetRole.Manager:
                     // The requester's department Managers, and the Managers of the IT department.
                     sql = $@"
@@ -827,6 +971,8 @@ namespace Inventory.RequestPortal.Repositories
             public int BranchId { get; set; }
             public int DepartmentId { get; set; }
             public bool RequesterIsManager { get; set; }
+            /// <summary>The requester is a Manager in the IT department. Their request skips the IT Manager step.</summary>
+            public bool RequesterIsITManager { get; set; }
         }
 
         /// <summary>Loads and row-locks the request header inside the caller's transaction.</summary>
@@ -834,9 +980,13 @@ namespace Inventory.RequestPortal.Repositories
         {
             string sql = $@"
                 SELECT r.Status, r.RequestType, r.RequestNumber, r.RequesterEmpId, r.ComId, r.BranchId, r.DepartmentId,
-                       CASE WHEN {string.Format(ManagerPositionPredicate, "e.Position")} THEN 1 ELSE 0 END
+                       CASE WHEN {string.Format(ManagerPositionPredicate, "e.Position")} THEN 1 ELSE 0 END,
+                       CASE WHEN {string.Format(ManagerPositionPredicate, "e.Position")}
+                             AND (rd.Name LIKE '%Information Technology%' OR rd.Name = 'IT' OR rd.Name LIKE 'IT %')
+                            THEN 1 ELSE 0 END
                 FROM dbo.AssetRequest r WITH (UPDLOCK, ROWLOCK)
                 LEFT JOIN dbo.Employee e ON e.EmpId = r.RequesterEmpId
+                LEFT JOIN dbo.Department rd ON rd.DeptId = e.DeptId
                 WHERE r.AssetRequestId = @Id";
             using var cmd = new SqlCommand(sql, con, tx);
             cmd.Parameters.AddWithValue("@Id", id);
@@ -851,20 +1001,49 @@ namespace Inventory.RequestPortal.Repositories
                 ComId = r.GetInt32(4),
                 BranchId = r.GetInt32(5),
                 DepartmentId = r.GetInt32(6),
-                RequesterIsManager = r.GetInt32(7) == 1
+                RequesterIsManager = r.GetInt32(7) == 1,
+                RequesterIsITManager = r.GetInt32(8) == 1
             };
         }
 
+        // The row is found by role, not by step number: requests filed before the Manager step moved in front of IT
+        // keep their old numbers (IT 2, Manager 3), and a second Manager row would be signed twice.
         private static async Task EnsureApprovalRowAsync(SqlConnection con, SqlTransaction tx, int requestId, int step, string roleName)
         {
             using var cmd = new SqlCommand(@"
-                IF NOT EXISTS (SELECT 1 FROM dbo.AssetRequestApproval WHERE AssetRequestId = @Id AND StepOrder = @Step)
+                IF NOT EXISTS (SELECT 1 FROM dbo.AssetRequestApproval WHERE AssetRequestId = @Id AND ApprovalRole = @Role)
                     INSERT INTO dbo.AssetRequestApproval (AssetRequestId, StepOrder, ApprovalRole)
                     VALUES (@Id, @Step, @Role)", con, tx);
             cmd.Parameters.AddWithValue("@Id", requestId);
             cmd.Parameters.AddWithValue("@Step", step);
             cmd.Parameters.AddWithValue("@Role", roleName);
             await cmd.ExecuteNonQueryAsync();
+        }
+
+        /// <summary>True when the given user approved the given step of this request.</summary>
+        private static async Task<bool> SignedByAsync(SqlConnection con, SqlTransaction tx, int requestId, string roleName, int userId)
+        {
+            using var cmd = new SqlCommand(@"
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.AssetRequestApproval
+                                         WHERE AssetRequestId = @Id AND ApprovalRole = @Role
+                                           AND Decision = 'Approved' AND ApproverUserId = @UserId)
+                            THEN 1 ELSE 0 END", con, tx);
+            cmd.Parameters.AddWithValue("@Id", requestId);
+            cmd.Parameters.AddWithValue("@Role", roleName);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 1;
+        }
+
+        /// <summary>True when the given role (Supervisor, Manager, IT, Comptroller) has signed this request.</summary>
+        private static async Task<bool> HasSignedAsync(SqlConnection con, SqlTransaction tx, int requestId, string roleName)
+        {
+            using var cmd = new SqlCommand(@"
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.AssetRequestApproval
+                                         WHERE AssetRequestId = @Id AND ApprovalRole = @Role AND Decision = 'Approved')
+                            THEN 1 ELSE 0 END", con, tx);
+            cmd.Parameters.AddWithValue("@Id", requestId);
+            cmd.Parameters.AddWithValue("@Role", roleName);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 1;
         }
 
         private static bool IsOwnRequest(AssetActor actor, int? requesterEmpId) =>
@@ -887,7 +1066,7 @@ namespace Inventory.RequestPortal.Repositories
                    r.Status, r.Justification, r.RejectionReason, COALESCE(sbe.Name, sbu.Name),
                    r.CreatedDate, r.CompletedDate,
                    CASE WHEN {string.Format(ManagerPositionPredicate, "e.Position")} THEN 1 ELSE 0 END,
-                   {(adColumns ? "r.RequesterEmail" : "CAST(NULL AS NVARCHAR(255))")}, CASE WHEN r.RequesterEmpId IS NULL THEN 1 ELSE 0 END
+                   {(adColumns ? "r.RequesterEmail" : "CAST(NULL AS NVARCHAR(255))")}, CASE WHEN r.RequesterEmpId IS NULL THEN 1 ELSE 0 END, r.AssessmentNote, r.ITRecommendation, r.PurchaseRequestNo
             FROM dbo.AssetRequest r
             LEFT JOIN dbo.Employee e ON e.EmpId = r.RequesterEmpId
             LEFT JOIN dbo.Company c ON c.ComId = r.ComId
@@ -927,7 +1106,10 @@ namespace Inventory.RequestPortal.Repositories
                     CompletedDate = r.IsDBNull(17) ? null : r.GetDateTime(17),
                     RequesterIsManager = r.GetInt32(18) == 1,
                     RequesterEmail = r.IsDBNull(19) ? null : r.GetString(19),
-                    IsAdRequester = r.GetInt32(20) == 1
+                    IsAdRequester = r.GetInt32(20) == 1,
+                    AssessmentNote = r.IsDBNull(21) ? null : r.GetString(21),
+                    ITRecommendation = r.IsDBNull(22) ? null : r.GetString(22),
+                    PurchaseRequestNo = r.IsDBNull(23) ? null : r.GetString(23)
                 });
             }
             return list;

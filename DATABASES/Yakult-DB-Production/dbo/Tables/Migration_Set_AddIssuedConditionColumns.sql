@@ -32,8 +32,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Set') 
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Set_IssuedQuantities
     ON dbo.[Set] (SetId)
-    INCLUDE (IssuedBrandNewQty, IssuedRefilledQty)
-    WHERE IssuedBrandNewQty IS NOT NULL OR IssuedRefilledQty IS NOT NULL;
+    INCLUDE (IssuedBrandNewQty, IssuedRefilledQty);
     
     PRINT 'Created index IX_Set_IssuedQuantities on dbo.Set';
 END

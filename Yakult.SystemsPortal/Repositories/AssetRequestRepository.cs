@@ -7,8 +7,9 @@ namespace Yakult.SystemsPortal.Repositories;
 /// <summary>
 /// Requester-side storage for asset requests (New Item and Replacement). Requests are written to
 /// dbo.AssetRequest / dbo.AssetRequestItem. A request first waits for the requester's department Supervisor
-/// (status PendingSupervisor), or starts at PendingIT when that step does not apply. IT review, Manager
-/// approval and Comptroller approval then happen in the Request Portal against the same tables.
+/// (status PendingSupervisor), or starts at PendingManager (a Supervisor or Manager requester, or a department with no
+/// Supervisor) or PendingIT (a Manager requester with no Supervisor to ask). Manager approval, IT review and Comptroller
+/// approval then happen in the Request Portal against the same tables.
 /// </summary>
 public interface IAssetRequestRepository
 {
@@ -32,14 +33,24 @@ public interface IAssetRequestRepository
     Task<List<AssetRequestListItem>> GetMyRequestsAsync(AssetRequester requester);
     Task<AssetRequestDetail?> GetMyRequestAsync(int assetRequestId, AssetRequester requester);
     Task<bool> CancelAsync(int assetRequestId, AssetRequester requester);
+    /// <summary>Creates a replacement that waits for the IT assessment. Status PendingAssessment. Stores the requester's problem description.</summary>
+    Task<(int Id, string Number)> CreateAssessmentRequestAsync(AssetRequester requester, IReadOnlyList<AssetSearchResult> assets, string problem, string initialStatus);
+    /// <summary>Completes a replacement after the IT assessment: stores the reason and the IT recommendation and moves it to the approval chain.</summary>
+    Task<bool> CompleteAssessmentAsync(int assetRequestId, AssetRequester requester, string reason, string itRecommendation, string newStatus);
+    /// <summary>The IT Supervisors, with the address an email to them would use (their own, or none).</summary>
+    Task<List<AssetEmailRecipient>> GetITSupervisorRecipientsAsync();
 
     /// <summary>Best-effort bell notification to the IT Supervisors in the Request Portal.</summary>
     Task NotifyItAsync(int assetRequestId, string requestNumber, string requesterName, string summary);
 
     /// <summary>Best-effort bell notification to the requester's department approvers in the Request Portal.</summary>
     Task NotifySupervisorsAsync(int assetRequestId, string requestNumber, string requesterName, string summary);
+    /// <summary>Best-effort bell notification to the Managers of the requester's department and the IT Managers, for a request that starts at the Manager step.</summary>
+    Task NotifyManagersAsync(int assetRequestId, string requestNumber, string requesterName, string summary);
     /// <summary>The people NotifySupervisorsAsync tells, with the address an email to them would use (their own, else their branch's, else none).</summary>
     Task<List<AssetEmailRecipient>> GetSupervisorRecipientsAsync(int assetRequestId);
+    /// <summary>The people NotifyManagersAsync tells, with the address an email to them would use (their own, else their branch's, else none).</summary>
+    Task<List<AssetEmailRecipient>> GetManagerRecipientsAsync(int assetRequestId);
     /// <summary>The on/off switch an administrator set on the Request Portal's Email Notifications page. Null when nobody has set it or the table is missing.</summary>
     Task<bool?> GetAssetEmailEnabledSettingAsync();
     /// <summary>One row in dbo.AssetEmailLog. Never throws, and does nothing while the table is missing.</summary>
@@ -111,25 +122,31 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
     public async Task<AssetRoute> ResolveRouteAsync(AssetRequester requester)
     {
         if (!requester.HasOrganization)
-            return new AssetRoute(AssetRequestStatus.PendingIT, "No organization.", true);
+            return new AssetRoute(AssetRequestStatus.PendingITSecretary, "No organization.", true);
 
         using var con = NewConnection();
         await con.OpenAsync();
 
-        // 1 = the requester holds an approver title (Coordinator, Supervisor or Manager), so there is nobody
-        //     above them in their own department to ask first, exactly like the cartridge flow.
-        // 2 = nobody else in the requester's company, branch and department holds an approver title and has an
-        //     active account, so the first step would never be answered.
-        // 0 = the department Supervisor approves first.
+        // Three facts decide the first step. The order is Supervisor -> Manager -> IT -> Comptroller.
+        //   isManager     = the requester holds the Manager title. A Manager skips the Manager step, not the Supervisor step.
+        //   isApprover    = the requester holds an approver title (Coordinator, Supervisor). They skip the Supervisor step.
+        //   otherApprover = someone else in the requester's company, branch and department holds an approver title and has an
+        //                   active account, so the Supervisor step can be answered.
         const string sql = @"
-            SELECT CASE
-                WHEN @Emp IS NOT NULL AND EXISTS (
+            SELECT
+                CASE WHEN @Emp IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM dbo.Employee e
+                        JOIN dbo.ApprovalRoleTitle art
+                          ON art.IsActive = 1 AND art.ApprovalRole = 'Manager'
+                         AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position)))
+                        WHERE e.EmpId = @Emp) THEN 1 ELSE 0 END,
+                CASE WHEN @Emp IS NOT NULL AND EXISTS (
                         SELECT 1 FROM dbo.Employee e
                         JOIN dbo.ApprovalRoleTitle art
                           ON art.IsActive = 1
                          AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position)))
-                        WHERE e.EmpId = @Emp) THEN 1
-                WHEN NOT EXISTS (
+                        WHERE e.EmpId = @Emp) THEN 1 ELSE 0 END,
+                CASE WHEN EXISTS (
                         SELECT 1 FROM dbo.Employee a
                         JOIN dbo.[User] u ON u.EmpId = a.EmpId AND ISNULL(u.IsActive, 1) = 1
                         JOIN dbo.ApprovalRoleTitle art
@@ -137,21 +154,32 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
                          AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(a.Position)))
                         WHERE ISNULL(a.Active, 1) = 1
                           AND a.ComId = @Com AND a.BranchId = @Branch AND a.DeptId = @Dept
-                          AND a.EmpId <> ISNULL(@Emp, -1)) THEN 2
-                ELSE 0 END";
+                          AND a.EmpId <> ISNULL(@Emp, -1)) THEN 1 ELSE 0 END";
         using var cmd = new SqlCommand(sql, con);
         cmd.Parameters.AddWithValue("@Emp", (object?)requester.EmployeeId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@Com", requester.CompanyId!.Value);
         cmd.Parameters.AddWithValue("@Branch", requester.BranchId!.Value);
         cmd.Parameters.AddWithValue("@Dept", requester.DepartmentId!.Value);
-        int code = Convert.ToInt32(await cmd.ExecuteScalarAsync());
-
-        return code switch
+        bool isManager;
+        bool isApprover;
+        bool otherApprover;
+        using (var r = await cmd.ExecuteReaderAsync())
         {
-            1 => new AssetRoute(AssetRequestStatus.PendingIT, "The requester holds an approver position, so the Supervisor step is skipped.", true),
-            2 => new AssetRoute(AssetRequestStatus.PendingIT, "The department has no Supervisor who can approve, so the request goes straight to IT.", true),
-            _ => new AssetRoute(AssetRequestStatus.PendingSupervisor, "The department Supervisor approves first.", await SupervisorStatusAllowedAsync(con))
-        };
+            await r.ReadAsync();
+            isManager = r.GetInt32(0) == 1;
+            isApprover = r.GetInt32(1) == 1;
+            otherApprover = r.GetInt32(2) == 1;
+        }
+
+        if (isManager)
+            return otherApprover
+                ? new AssetRoute(AssetRequestStatus.PendingSupervisor, "The requester is a Manager, so the Manager step is skipped. The department Supervisor approves first, then IT.", await SupervisorStatusAllowedAsync(con))
+                : new AssetRoute(AssetRequestStatus.PendingITSecretary, "The requester is a Manager and nobody else in the department can approve the Supervisor step, so the request goes straight to the IT Secretary.", true);
+        if (isApprover)
+            return new AssetRoute(AssetRequestStatus.PendingManager, "The requester holds an approver position, so the Supervisor step is skipped. The Manager approves first.", true);
+        return otherApprover
+            ? new AssetRoute(AssetRequestStatus.PendingSupervisor, "The department Supervisor approves first.", await SupervisorStatusAllowedAsync(con))
+            : new AssetRoute(AssetRequestStatus.PendingManager, "The department has no Supervisor who can approve, so the Manager approves first.", true);
     }
 
     public async Task<bool> SupportsAdRequestersAsync()
@@ -303,14 +331,14 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
                 FROM dbo.AssetRequest r
                 JOIN dbo.AssetRequestItem i ON i.AssetRequestId = r.AssetRequestId
                 WHERE i.ReplacesItemId = @ItemId
-                  AND r.Status IN ('PendingSupervisor', 'PendingIT', 'PendingManager', 'PendingComptroller');
+                  AND r.Status IN ('PendingAssessment', 'PendingSupervisor', 'PendingITSecretary', 'PendingIT', 'PendingManager', 'PendingITManager', 'PendingComptroller', 'PendingMaterials');
             ELSE
                 EXEC sp_executesql N'
                     SELECT TOP 1 r.RequestNumber
                     FROM dbo.AssetRequest r
                     JOIN dbo.AssetRequestItem i ON i.AssetRequestId = r.AssetRequestId
                     WHERE i.ReplacesItemId = @ItemId
-                      AND (r.Status IN (''PendingSupervisor'', ''PendingIT'', ''PendingManager'', ''PendingComptroller'')
+                      AND (r.Status IN (''PendingAssessment'', ''PendingSupervisor'', ''PendingITSecretary'', ''PendingIT'', ''PendingManager'', ''PendingITManager'', ''PendingComptroller'', ''PendingMaterials'')
                            OR (r.Status = ''Approved''
                                AND NOT EXISTS (SELECT 1 FROM dbo.AssetFulfillmentReturn fr WHERE fr.AssetRequestItemId = i.AssetRequestItemId)))',
                     N'@ItemId INT', @ItemId = @ItemId;";
@@ -349,7 +377,7 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
     private sealed record RequestLine(int? ReplacesItemId, int? CategoryId, string Description, string? Model, int Quantity);
     private async Task<(int Id, string Number)> InsertAsync(
         AssetRequester requester, string initialStatus, string type, string justification,
-        IReadOnlyList<RequestLine> lines)
+        IReadOnlyList<RequestLine> lines, string? assessmentNote = null)
     {
         if (lines.Count == 0 || lines.Count > AssetRequestInput.MaxLines)
             throw new InvalidOperationException($"A request needs between 1 and {AssetRequestInput.MaxLines} items.");
@@ -370,17 +398,20 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
         {
             int id;
             string number;
+            // AssessmentNote is written in the same INSERT as the request. Other callers leave the column out.
+            string noteColumn = assessmentNote == null ? string.Empty : ", AssessmentNote";
+            string noteValue = assessmentNote == null ? string.Empty : ", @AssessmentNote";
             string insertSql = adColumns
-                ? @"
+                ? $@"
                 INSERT INTO dbo.AssetRequest
                     (RequestType, Status, RequesterEmpId, RequesterName, RequesterAdAccount, RequesterEmail,
-                     ComId, BranchId, DepartmentId, Justification)
-                VALUES (@Type, @Status, @Emp, @Name, @Ad, @Email, @Com, @Branch, @Dept, @Justification);
+                     ComId, BranchId, DepartmentId, Justification{noteColumn})
+                VALUES (@Type, @Status, @Emp, @Name, @Ad, @Email, @Com, @Branch, @Dept, @Justification{noteValue});
                 SELECT AssetRequestId, RequestNumber FROM dbo.AssetRequest WHERE AssetRequestId = SCOPE_IDENTITY();"
-                : @"
+                : $@"
                 INSERT INTO dbo.AssetRequest
-                    (RequestType, Status, RequesterEmpId, ComId, BranchId, DepartmentId, Justification)
-                VALUES (@Type, @Status, @Emp, @Com, @Branch, @Dept, @Justification);
+                    (RequestType, Status, RequesterEmpId, ComId, BranchId, DepartmentId, Justification{noteColumn})
+                VALUES (@Type, @Status, @Emp, @Com, @Branch, @Dept, @Justification{noteValue});
                 SELECT AssetRequestId, RequestNumber FROM dbo.AssetRequest WHERE AssetRequestId = SCOPE_IDENTITY();";
             using (var cmd = new SqlCommand(insertSql, con, tx))
             {
@@ -398,6 +429,8 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
                 cmd.Parameters.AddWithValue("@Branch", requester.BranchId!.Value);
                 cmd.Parameters.AddWithValue("@Dept", requester.DepartmentId!.Value);
                 cmd.Parameters.AddWithValue("@Justification", justification);
+                if (assessmentNote != null)
+                    cmd.Parameters.AddWithValue("@AssessmentNote", Truncate(assessmentNote, 1000) ?? string.Empty);
                 using var r = await cmd.ExecuteReaderAsync();
                 await r.ReadAsync();
                 id = r.GetInt32(0);
@@ -480,7 +513,7 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
             cmd.Parameters.AddWithValue("@Id", assetRequestId);
             cmd.CommandText = $@"
                 SELECT r.AssetRequestId, r.RequestNumber, r.RequestType, r.Status, r.Justification, r.RejectionReason,
-                       {(adColumns ? "COALESCE(e.Name, r.RequesterName)" : "e.Name")}, c.Name, b.Name, d.Name, r.CreatedDate, r.CompletedDate
+                       {(adColumns ? "COALESCE(e.Name, r.RequesterName)" : "e.Name")}, c.Name, b.Name, d.Name, r.CreatedDate, r.CompletedDate, r.AssessmentNote, r.ITRecommendation, r.PurchaseRequestNo
                 FROM dbo.AssetRequest r
                 LEFT JOIN dbo.Employee e ON e.EmpId = r.RequesterEmpId
                 LEFT JOIN dbo.Company c ON c.ComId = r.ComId
@@ -502,7 +535,10 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
                 BranchName = r.IsDBNull(8) ? null : r.GetString(8),
                 DepartmentName = r.IsDBNull(9) ? null : r.GetString(9),
                 CreatedDate = r.GetDateTime(10),
-                CompletedDate = r.IsDBNull(11) ? null : r.GetDateTime(11)
+                CompletedDate = r.IsDBNull(11) ? null : r.GetDateTime(11),
+                  AssessmentNote = r.IsDBNull(12) ? null : r.GetString(12),
+                  ITRecommendation = r.IsDBNull(13) ? null : r.GetString(13),
+                  PurchaseRequestNo = r.IsDBNull(14) ? null : r.GetString(14)
             };
         }
 
@@ -659,7 +695,11 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
             UPDATE r
             SET Status = 'Cancelled', ModifiedDate = SYSUTCDATETIME(), CompletedDate = SYSUTCDATETIME()
             FROM dbo.AssetRequest r
-            WHERE r.AssetRequestId = @Id AND {owner} AND r.Status IN ('PendingSupervisor', 'PendingIT')";
+            WHERE r.AssetRequestId = @Id AND {owner}
+              AND (r.Status IN ('PendingAssessment', 'PendingSupervisor', 'PendingITSecretary', 'PendingIT')
+                   OR (r.Status = 'PendingManager' AND NOT EXISTS (SELECT 1 FROM dbo.AssetRequestApproval x
+                                                                 WHERE x.AssetRequestId = r.AssetRequestId
+                                                                   AND x.ApprovalRole = 'IT' AND x.Decision = 'Approved')))";
         return await cmd.ExecuteNonQueryAsync() > 0;
     }
 
@@ -820,6 +860,150 @@ public sealed class AssetRequestRepository : IAssetRequestRepository
         {
             _logger.LogWarning(ex, "Could not notify the Supervisors about asset request {RequestNumber}.", requestNumber);
         }
+    }
+
+    // Department Managers of the requester (same company, branch and department), plus Managers of the IT department.
+    // Shared by the bell notification and the email recipients, so both reach the same people.
+    private const string ManagerRecipientFilter = @"
+              AND EXISTS (SELECT 1 FROM dbo.ApprovalRoleTitle art
+                          WHERE art.IsActive = 1 AND art.ApprovalRole = 'Manager'
+                            AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position))))
+              AND ((e.ComId = r.ComId AND e.BranchId = r.BranchId AND e.DeptId = r.DepartmentId)
+                   OR d.Name LIKE '%Information Technology%' OR d.Name = 'IT' OR d.Name LIKE 'IT %')";
+
+    public async Task NotifyManagersAsync(int assetRequestId, string requestNumber, string requesterName, string summary)
+    {
+        const string sql = @"
+            INSERT INTO dbo.Notification (UserId, Title, Message, NotificationType, ReferenceId, PortalId)
+            SELECT DISTINCT u.UserId, @Title, @Message, 'ASSET_PENDING_MANAGER', @Id,
+                   (SELECT PortalId FROM dbo.Portal WHERE PortalKey = 'RequesterPortal')
+            FROM dbo.AssetRequest r
+            JOIN dbo.Employee e ON e.EmpId <> ISNULL(r.RequesterEmpId, 0)
+            JOIN dbo.[User] u ON u.EmpId = e.EmpId
+            LEFT JOIN dbo.Department d ON d.DeptId = e.DeptId
+            WHERE r.AssetRequestId = @Id
+              AND ISNULL(u.IsActive, 1) = 1 AND ISNULL(e.Active, 1) = 1
+              AND EXISTS (SELECT 1 FROM dbo.Portal WHERE PortalKey = 'RequesterPortal')" + ManagerRecipientFilter;
+
+        try
+        {
+            using var con = NewConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand(sql, con);
+            cmd.Parameters.AddWithValue("@Id", assetRequestId);
+            cmd.Parameters.AddWithValue("@Title", Truncate($"Asset request {requestNumber} needs your approval", 200));
+            cmd.Parameters.AddWithValue("@Message", Truncate($"{requesterName} requested: {summary}. It is waiting for your approval.", 1000));
+            await cmd.ExecuteNonQueryAsync();
+        }
+        catch (Exception ex)
+        {
+            // The request is already saved; a missing bell notification must not fail the submission.
+            _logger.LogWarning(ex, "Could not notify the Managers about asset request {RequestNumber}.", requestNumber);
+        }
+    }
+
+    public async Task<List<AssetEmailRecipient>> GetManagerRecipientsAsync(int assetRequestId)
+    {
+        const string sql = @"
+            SELECT DISTINCT u.UserId, e.Name,
+                (SELECT TOP 1 ea.EmailAddress
+                 FROM dbo.EmployeeEmail ee
+                 JOIN dbo.EmailAddress ea ON ea.EmailId = ee.EmailId
+                 WHERE ee.EmpId = e.EmpId AND ee.IsActive = 1 AND ea.IsActive = 1
+                 ORDER BY ee.IsPrimary DESC, ee.EmailId) AS OwnEmail,
+                (SELECT ea2.EmailAddress
+                 FROM dbo.Branch b
+                 JOIN dbo.EmailAddress ea2 ON ea2.EmailId = b.EmailId
+                 WHERE b.BranchId = e.BranchId AND ea2.IsActive = 1) AS BranchEmail
+            FROM dbo.AssetRequest r
+            JOIN dbo.Employee e ON e.EmpId <> ISNULL(r.RequesterEmpId, 0)
+            JOIN dbo.[User] u ON u.EmpId = e.EmpId
+            LEFT JOIN dbo.Department d ON d.DeptId = e.DeptId
+            WHERE r.AssetRequestId = @Id
+              AND ISNULL(u.IsActive, 1) = 1 AND ISNULL(e.Active, 1) = 1" + ManagerRecipientFilter;
+
+        var list = new List<AssetEmailRecipient>();
+        using var con = NewConnection();
+        await con.OpenAsync();
+        using var cmd = new SqlCommand(sql, con);
+        cmd.Parameters.AddWithValue("@Id", assetRequestId);
+        using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            string? own = rd.IsDBNull(2) ? null : rd.GetString(2).Trim();
+            string? branch = rd.IsDBNull(3) ? null : rd.GetString(3).Trim();
+            var rec = new AssetEmailRecipient { UserId = rd.GetInt32(0), Name = rd.IsDBNull(1) ? string.Empty : rd.GetString(1) };
+            if (!string.IsNullOrEmpty(own)) { rec.Address = own; rec.Source = "Own"; }
+            else if (!string.IsNullOrEmpty(branch)) { rec.Address = branch; rec.Source = "Branch"; }
+            list.Add(rec);
+        }
+        return list;
+    }
+
+    public async Task<(int Id, string Number)> CreateAssessmentRequestAsync(AssetRequester requester, IReadOnlyList<AssetSearchResult> assets, string problem, string initialStatus)
+    {
+        // A replacement follows the same approval route as a new item. IT decides the item after the approvals.
+        string note = Truncate(problem.Trim(), 1000) ?? string.Empty;
+        // The note is written in the same INSERT as the request, so both are saved together or not at all.
+        return await InsertAsync(requester, initialStatus, "Replacement", note,
+            assets.Select(a =>
+            {
+                string description = $"Replacement for {a.Name}";
+                if (description.Length > 400) description = description.Substring(0, 400);
+                return new RequestLine(a.ItemId, null, description, null, 1);
+            }).ToList(), note);
+    }
+
+    public async Task<bool> CompleteAssessmentAsync(int assetRequestId, AssetRequester requester, string reason, string itRecommendation, string newStatus)
+    {
+        using var con = NewConnection();
+        await con.OpenAsync();
+        bool adColumns = await HasAdColumnsAsync(con);
+        using var cmd = new SqlCommand();
+        cmd.Connection = con;
+        string owner = OwnerClause(requester, cmd, adColumns);
+        cmd.Parameters.AddWithValue("@Id", assetRequestId);
+        cmd.Parameters.AddWithValue("@Reason", Truncate(reason, 1000) ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Recommendation", Truncate(itRecommendation, 1000) ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Status", newStatus);
+        cmd.CommandText = $@"
+            UPDATE r
+            SET Justification = @Reason, ITRecommendation = @Recommendation, Status = @Status, ModifiedDate = SYSUTCDATETIME()
+            FROM dbo.AssetRequest r
+            WHERE r.AssetRequestId = @Id AND {owner} AND r.Status = 'PendingAssessment'";
+        return await cmd.ExecuteNonQueryAsync() > 0;
+    }
+
+    public async Task<List<AssetEmailRecipient>> GetITSupervisorRecipientsAsync()
+    {
+        const string sql = @"
+            SELECT DISTINCT u.UserId, e.Name,
+                (SELECT TOP 1 ea.EmailAddress
+                 FROM dbo.EmployeeEmail ee
+                 JOIN dbo.EmailAddress ea ON ea.EmailId = ee.EmailId
+                 WHERE ee.EmpId = e.EmpId AND ee.IsActive = 1 AND ea.IsActive = 1
+                 ORDER BY ee.IsPrimary DESC, ee.EmailId) AS OwnEmail
+            FROM dbo.Employee e
+            JOIN dbo.Department d ON d.DeptId = e.DeptId
+            JOIN dbo.[User] u ON u.EmpId = e.EmpId AND ISNULL(u.IsActive, 1) = 1
+            JOIN dbo.ApprovalRoleTitle art ON art.IsActive = 1 AND art.ApprovalRole = 'Supervisor'
+                 AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position)))
+            WHERE ISNULL(e.Active, 1) = 1
+              AND (d.Name LIKE '%Information Technology%' OR d.Name = 'IT' OR d.Name LIKE 'IT %')";
+
+        var list = new List<AssetEmailRecipient>();
+        using var con = NewConnection();
+        await con.OpenAsync();
+        using var cmd = new SqlCommand(sql, con);
+        using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            string? own = rd.IsDBNull(2) ? null : rd.GetString(2).Trim();
+            var rec = new AssetEmailRecipient { UserId = rd.GetInt32(0), Name = rd.IsDBNull(1) ? string.Empty : rd.GetString(1) };
+            if (!string.IsNullOrEmpty(own)) { rec.Address = own; rec.Source = "Own"; }
+            list.Add(rec);
+        }
+        return list;
     }
 
     private static string EscapeLike(string s) =>

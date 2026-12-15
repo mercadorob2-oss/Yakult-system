@@ -32,4 +32,11 @@ ELSE
 BEGIN
     PRINT 'Table dbo.ConsumableModel already exists. Skipping.';
 END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ConsumableModel_Requestable' AND object_id = OBJECT_ID(N'dbo.ConsumableModel'))
+BEGIN
+    CREATE NONCLUSTERED INDEX [IX_ConsumableModel_Requestable]
+        ON [dbo].[ConsumableModel]([IsActive] ASC, [IsRequestable] ASC)
+        INCLUDE([ConsumableModelId], [ModelNumber], [Category]);
+END
+GO
 GO

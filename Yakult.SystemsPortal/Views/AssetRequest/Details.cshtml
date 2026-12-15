@@ -5,30 +5,52 @@
     var success = TempData["RequestFormsSuccess"] as string;
     var error = TempData["RequestFormsError"] as string;
     int step = AssetRequestStatus.ProgressStep(Model.Status);
-    bool ended = step == 0;
-    // A step with no row in the trail was skipped: the department Supervisor step when the requester is an approver
+    bool assessing = Model.Status == AssetRequestStatus.PendingAssessment;
+    bool ended = step == 0 && !assessing;
+    // A step with no row in the trail was skipped: the department Supervisor step when the requester is a Supervisor
     // or the department has none, the Manager step when the requester is a Manager.
     bool supervisorSkipped = (Model.Status == AssetRequestStatus.PendingIT || Model.Status == AssetRequestStatus.PendingManager
-                              || Model.Status == AssetRequestStatus.PendingComptroller || Model.Status == AssetRequestStatus.Approved)
+                              || Model.Status == AssetRequestStatus.PendingITSecretary || Model.Status == AssetRequestStatus.PendingITManager
+                              || Model.Status == AssetRequestStatus.PendingComptroller || Model.Status == AssetRequestStatus.PendingMaterials
+                              || Model.Status == AssetRequestStatus.Approved)
                              && !Model.Steps.Any(s => s.Role == "Supervisor");
-    bool managerSkipped = (Model.Status == AssetRequestStatus.PendingComptroller || Model.Status == AssetRequestStatus.Approved)
+    bool managerSkipped = (Model.Status == AssetRequestStatus.PendingIT || Model.Status == AssetRequestStatus.PendingITSecretary
+                           || Model.Status == AssetRequestStatus.PendingITManager || Model.Status == AssetRequestStatus.PendingComptroller
+                           || Model.Status == AssetRequestStatus.PendingMaterials || Model.Status == AssetRequestStatus.Approved)
                           && !Model.Steps.Any(s => s.Role == "Manager");
+    // The IT Secretary step did not exist for requests filed earlier, so those rows show it as not needed.
+    bool itSecretarySkipped = (Model.Status == AssetRequestStatus.PendingIT || Model.Status == AssetRequestStatus.PendingITManager
+                               || Model.Status == AssetRequestStatus.PendingComptroller || Model.Status == AssetRequestStatus.PendingMaterials
+                               || Model.Status == AssetRequestStatus.Approved)
+                              && !Model.Steps.Any(s => s.Role == "ITSecretary");
+    // The IT Manager step is not needed when the requester is an IT Manager, or when the request was filed before this step existed.
+    bool itManagerSkipped = (Model.Status == AssetRequestStatus.PendingComptroller || Model.Status == AssetRequestStatus.PendingMaterials
+                             || Model.Status == AssetRequestStatus.Approved)
+                            && !Model.Steps.Any(s => s.Role == "ITManager");
     bool Signed(string role) => Model.Steps.Any(s => s.Role == role && s.Decision == "Approved");
 
     string StepClass(int n)
     {
         if (ended) return "";
         if (n == 1 && supervisorSkipped) return "is-skipped";
-        if (n == 3 && managerSkipped) return "is-skipped";
+        if (n == 2 && managerSkipped) return "is-skipped";
+        if (n == 3 && itSecretarySkipped) return "is-skipped";
+        if (n == 3 && Signed("ITSecretary")) return "is-done";
+        if (n == 4 && Signed("IT")) return "is-done";
+        if (n == 5 && itManagerSkipped) return "is-skipped";
+        if (n == 5 && Signed("ITManager")) return "is-done";
         if (Model.Status == AssetRequestStatus.Approved) return "is-done";
         return n < step ? "is-done" : n == step ? "is-current" : "";
     }
     string StepNote(int n) => n switch
     {
         1 => supervisorSkipped ? "Not needed" : (Signed("Supervisor") ? "Signed" : ""),
-        2 => Signed("IT") ? "Signed" : "",
-        3 => managerSkipped ? "Not needed" : (Signed("Manager") ? "Signed" : ""),
-        4 => Signed("Comptroller") ? "Signed" : "",
+        2 => managerSkipped ? "Not needed" : (Signed("Manager") ? "Signed" : ""),
+        3 => itSecretarySkipped ? "Not needed" : (Signed("ITSecretary") ? "Signed" : ""),
+        4 => Signed("IT") ? "Signed" : "",
+        5 => itManagerSkipped ? "Not needed" : (Signed("ITManager") ? "Signed" : ""),
+        6 => Signed("Comptroller") ? "Signed" : "",
+        7 => Signed("Materials") ? "Signed" : "",
         _ => ""
     };
 }
@@ -72,7 +94,11 @@
                     <div><h2>Progress</h2><p>Where your request is right now.</p></div>
                 </header>
 
-                @if (ended)
+                @if (assessing)
+                {
+                    <div class="rf-alert rf-alert--info" style="margin-bottom:0;"><span>This request was filed before the IT Secretary step. It is waiting for the IT assessment. Complete it below once IT has given you a recommendation.</span></div>
+                }
+                else if (ended)
                 {
                     <div class="rf-alert @(Model.Status == AssetRequestStatus.Rejected ? "rf-alert--error" : "rf-alert--info")" style="margin-bottom:0;">
                         <span>
@@ -86,15 +112,39 @@
                 }
                 else
                 {
-                    <ol class="rf-stepper">
-                        <li data-step="1" class="@StepClass(1)">Supervisor approval<small>@StepNote(1)</small></li>
-                        <li data-step="2" class="@StepClass(2)">@(Model.IsReplacement ? "IT assessment" : "IT review")<small>@StepNote(2)</small></li>
-                        <li data-step="3" class="@StepClass(3)">Manager approval<small>@StepNote(3)</small></li>
-                        <li data-step="4" class="@StepClass(4)">Comptroller approval<small>@StepNote(4)</small></li>
-                        <li data-step="5" class="@(Model.Status == AssetRequestStatus.Approved ? "is-done" : "")">Approved<small>@(Model.Status == AssetRequestStatus.Approved && Model.CompletedDate.HasValue ? PortalDisplayTime.Format(Model.CompletedDate) : "")</small></li>
-                    </ol>
+                    <div class="rf-stepper-wrap">
+                        <ol class="rf-stepper">
+                            <li data-step="1" class="@StepClass(1)">Supervisor approval<small>@StepNote(1)</small></li>
+                            <li data-step="2" class="@StepClass(2)">Manager approval<small>@StepNote(2)</small></li>
+                            <li data-step="3" class="@StepClass(3)">IT Secretary decision<small>@StepNote(3)</small></li>
+                            <li data-step="4" class="@StepClass(4)">@(Model.IsReplacement ? "IT assessment" : "IT review")<small>@StepNote(4)</small></li>
+                            <li data-step="5" class="@StepClass(5)">IT Manager approval<small>@StepNote(5)</small></li>
+                            <li data-step="6" class="@StepClass(6)">Comptroller approval<small>@StepNote(6)</small></li>
+                            <li data-step="7" class="@StepClass(7)">Materials (purchase request)<small>@StepNote(7)</small></li>
+                            <li data-step="8" class="@(Model.Status == AssetRequestStatus.Approved ? "is-done" : "")">Approved<small>@(Model.Status == AssetRequestStatus.Approved && Model.CompletedDate.HasValue ? PortalDisplayTime.Format(Model.CompletedDate) : "")</small></li>
+                        </ol>
+                    </div>
                 }
             </div>
+
+            @if (assessing)
+            {
+                <div class="rf-card">
+                    <header class="rf-section-heading" style="margin-bottom:8px;"><span aria-hidden="true">&#9998;</span><div><h2>Complete the request</h2><p>Write the reason and the IT recommendation you were given. The request then goes to your Supervisor.</p></div></header>
+                    <form asp-controller="AssetRequest" asp-action="CompleteAssessment" method="post">
+                        <input type="hidden" name="AssetRequestId" value="@Model.AssetRequestId" />
+                        <div style="margin-bottom:12px;">
+                            <label for="CompleteReason">Reason <span class="rf-star">*</span></label>
+                            <textarea id="CompleteReason" name="Justification" maxlength="1000" minlength="10" required class="form-control" placeholder="For example: the screen is cracked and the laptop no longer turns on."></textarea>
+                        </div>
+                        <div style="margin-bottom:12px;">
+                            <label for="CompleteRecommendation">IT recommendation <span class="rf-star">*</span></label>
+                            <textarea id="CompleteRecommendation" name="ITRecommendation" maxlength="1000" minlength="10" required class="form-control" placeholder="The recommendation IT gave you, for example: replace the unit, the repair is not economical."></textarea>
+                        </div>
+                        <button type="submit" class="portal-button">Submit to my Supervisor <span aria-hidden="true">&rarr;</span></button>
+                    </form>
+                </div>
+            }
 
             @if (Model.Fulfillment != null)
             {
@@ -211,7 +261,7 @@
                             <div class="rf-approval @(s.Decision == "Rejected" ? "rf-approval--bad" : "")">
                                 <span class="rf-approval__dot" aria-hidden="true">@(s.Decision == "Rejected" ? "x" : "\u2713")</span>
                                 <div>
-                                    <strong>@(s.Role switch { "IT" => "IT review", "Supervisor" => "Department Supervisor", _ => s.Role })</strong> &middot; @s.Decision
+                                    <strong>@(s.Role switch { "IT" => "IT review", "Supervisor" => "Department Supervisor", "ITSecretary" => "IT Secretary", "ITManager" => "IT Manager", "Materials" => "Materials", _ => s.Role })</strong> &middot; @s.Decision
                                     <div class="rf-muted">@s.ApproverName@(s.DecidedAt.HasValue ? ", " + PortalDisplayTime.Format(s.DecidedAt) : "")</div>
                                     @if (!string.IsNullOrWhiteSpace(s.Remarks)) { <div style="margin-top:4px; white-space:pre-wrap;">@s.Remarks</div> }
                                 </div>
@@ -231,6 +281,7 @@
                 <div><dt>Department</dt><dd>@(Model.DepartmentName ?? "-")</dd></div>
                 <div><dt>Branch</dt><dd>@(Model.BranchName ?? "-")</dd></div>
                 <div><dt>Submitted</dt><dd>@PortalDisplayTime.Format(Model.CreatedDate)</dd></div>
+                @if (!string.IsNullOrWhiteSpace(Model.PurchaseRequestNo)) { <div><dt>Purchase request</dt><dd><strong>@Model.PurchaseRequestNo</strong></dd></div> }
             </dl>
             @if (Model.CanCancel)
             {

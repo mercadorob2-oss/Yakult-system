@@ -52,6 +52,42 @@
         </div>
     }
 
+    @if (Model.MailPaused)
+    {
+        <div class="em-banner bad" role="alert">
+            <div><strong>Mail sending is PAUSED.</strong> The Request Portal sends no email right now. Resume it below when you are done.</div>
+        </div>
+    }
+
+    <section class="em-card mb-3" aria-labelledby="emPauseTitle">
+        <div class="em-card-head">
+            <h3 id="emPauseTitle">Mail sending</h3>
+            <span class="em-pill @(Model.MailPaused ? "bad" : "ok")">@(Model.MailPaused ? "PAUSED" : "ON")</span>
+        </div>
+        <div class="em-card-body d-flex align-items-center justify-content-between gap-3 flex-wrap">
+            @if (!Model.PauseTableReady)
+            {
+                <span class="em-check-detail">Not set up yet. Ask the database administrator to run <code>Migration_MailSendingPause_CreateTable.sql</code>. Mail keeps sending as before until then.</span>
+            }
+            else if (Model.MailPaused)
+            {
+                <span class="em-check-detail">No asset emails or cartridge notifications leave the portal while this is paused.</span>
+                <form asp-action="SetMailPaused" method="post" class="m-0">
+                    <input type="hidden" name="paused" value="false" />
+                    <button type="submit" class="btn btn-success">Resume mail sending</button>
+                </form>
+            }
+            else
+            {
+                <span class="em-check-detail">Pausing stops every email the Request Portal would send, including the Send Notifications page.</span>
+                <form asp-action="SetMailPaused" method="post" class="m-0" onsubmit="return confirm('Pause all mail sending from the Request Portal?');">
+                    <input type="hidden" name="paused" value="true" />
+                    <button type="submit" class="btn btn-danger">Pause mail sending</button>
+                </form>
+            }
+        </div>
+    </section>
+
     <div class="em-grid smtp">
         <section class="em-card" aria-labelledby="emFormTitle">
             <div class="em-card-head">

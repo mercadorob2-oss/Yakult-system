@@ -23,9 +23,11 @@ namespace Inventory.RequestPortal.Services
         public static readonly (string Type, string Label)[] Kinds =
         {
             (AssetNotificationType.PendingSupervisor, "Submitted: to the department Supervisor"),
-            (AssetNotificationType.PendingIT, "Supervisor signed: to IT Supervisors"),
-            (AssetNotificationType.PendingManager, "IT signed: to the department Manager"),
-            (AssetNotificationType.PendingComptroller, "Manager signed: to the Comptroller"),
+            (AssetNotificationType.PendingManager, "Supervisor signed: to the department Manager"),
+            (AssetNotificationType.PendingITSecretary, "Manager signed: to the IT Secretary"),
+            (AssetNotificationType.PendingIT, "Secretary decided: to IT Supervisors"),
+            (AssetNotificationType.PendingITManager, "IT signed: to the IT Manager"),
+            (AssetNotificationType.PendingComptroller, "IT Manager signed: to the Comptroller"),
             (AssetNotificationType.FulfillReady, "Final approval: to IT staff"),
             (AssetNotificationType.Rejected, "Rejected: to the requester")
         };
@@ -52,24 +54,50 @@ namespace Inventory.RequestPortal.Services
                     return new AssetEmailContent
                     {
                         Subject = $"Asset request {number} is ready for IT review",
-                        Message = $"{who} requested: {FirstItemText(request)}. The department Supervisor has approved it.",
+                        Message = $"{who} requested: {FirstItemText(request)}. Its required approvals are complete. It is ready for IT review.",
                         LinkPath = $"{details}?role={AssetRole.IT}"
                     };
                 case AssetNotificationType.PendingManager:
+                {
+                    // The Manager signs before IT, so there is normally no IT choice or cost to show yet. A request that
+                    // IT had already reviewed (filed before the Manager step moved in front of IT) still shows it.
+                    bool itDecided = request.Items.Any(i => i.HasDecision);
                     return new AssetEmailContent
                     {
                         Subject = $"Asset request {number} needs your approval",
-                        Message = $"{who} requested: {FirstItemText(request)}. IT has reviewed it{DecidedText(request)}",
+                        Message = itDecided
+                            ? $"{who} requested: {FirstItemText(request)}. IT has reviewed it{DecidedText(request)}"
+                            : $"{who} requested: {FirstItemText(request)}. It is waiting for your approval. Please review and sign.",
                         LinkPath = $"{details}?role={AssetRole.Manager}",
-                        ShowAmount = true
+                        ShowAmount = itDecided
+                    };
+                }
+                case AssetNotificationType.PendingITSecretary:
+                    return new AssetEmailContent
+                    {
+                        Subject = $"Asset request {number} needs the item decision",
+                        Message = $"{who} requested: {FirstItemText(request)}. Its approvals are complete. Please decide the item.",
+                        LinkPath = $"{details}?role={AssetRole.ITSecretary}"
+                    };
+                case AssetNotificationType.PendingMaterials:
+                    return new AssetEmailContent
+                    {
+                        Subject = $"Asset request {number} needs the purchase request",
+                        Message = $"{who} requested: {FirstItemText(request)}. The Comptroller has approved it. Enter the PR number to finish it.",
+                        LinkPath = $"{details}?role={AssetRole.Materials}"
+                    };
+                case AssetNotificationType.PendingITManager:
+                    return new AssetEmailContent
+                    {
+                        Subject = $"Asset request {number} needs your approval",
+                        Message = $"{who} requested: {FirstItemText(request)}. IT has reviewed it. It is waiting for IT Manager approval. Please review and sign.",
+                        LinkPath = $"{details}?role={AssetRole.ITManager}"
                     };
                 case AssetNotificationType.PendingComptroller:
                     return new AssetEmailContent
                     {
                         Subject = $"Asset request {number} needs your approval",
-                        Message = $"{who} requested: {FirstItemText(request)}. " + (request.RequesterIsManager
-                            ? "IT has approved it. The Manager step does not apply, so it is waiting for final approval."
-                            : "IT and the Manager have approved it. Waiting for final approval."),
+                        Message = $"{who} requested: {FirstItemText(request)}. IT has reviewed it{DecidedText(request)} Waiting for final approval.",
                         LinkPath = $"{details}?role={AssetRole.Comptroller}",
                         ShowAmount = true
                     };
@@ -141,9 +169,15 @@ namespace Inventory.RequestPortal.Services
             };
             r.Items.Add(new AssetRequestItemViewModel
             {
-                RequestedDescription = "Desktop computer", RequestedQuantity = 1,
-                DecidedDescription = "Dell OptiPlex 7010", DecidedQuantity = 1, DecidedAmount = 38500m
+                RequestedDescription = "Desktop computer", RequestedQuantity = 1
             });
+            // IT chooses the item and its cost after the Manager has signed, so only the later emails show that choice.
+            if (type is AssetNotificationType.PendingComptroller or AssetNotificationType.FulfillReady or AssetNotificationType.Rejected)
+            {
+                r.Items[0].DecidedDescription = "Dell OptiPlex 7010";
+                r.Items[0].DecidedQuantity = 1;
+                r.Items[0].DecidedAmount = 38500m;
+            }
             if (type == AssetNotificationType.Rejected)
                 r.Approvals.Add(new AssetApprovalViewModel { ApprovalRole = "Manager", Decision = "Rejected", ApproverName = "Maria Cruz" });
             return r;

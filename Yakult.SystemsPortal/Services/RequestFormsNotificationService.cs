@@ -19,11 +19,18 @@ public interface IRequestFormsNotificationService
 /// </summary>
 public sealed class RequestFormsNotificationService(
     IConfiguration configuration,
+    IMailSendingPause mailPause,
     ILogger<RequestFormsNotificationService> logger) : IRequestFormsNotificationService
 {
     public async Task<RequestFormsNotificationResult> NotifyItAsync(
         string requestNumber, string typeLabel, AssetRequester requester, string summary, string reason, string detailsUrl)
     {
+        if (await mailPause.IsPausedAsync())
+        {
+            logger.LogWarning("Request form email for {Number} not sent: mail is paused.", requestNumber);
+            return new(false, "IT has been notified in the Request Portal. Email notifications are paused right now; you do not need to submit again.");
+        }
+
         var settings = configuration.GetSection("HelpIt:Email");
         var recipient = settings["SupportRecipient"];
         var server = settings["SmtpServer"];

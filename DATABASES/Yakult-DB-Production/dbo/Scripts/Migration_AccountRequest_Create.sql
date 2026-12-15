@@ -33,5 +33,11 @@ BEGIN
     CREATE UNIQUE INDEX UX_AccountRequest_PendingUsername ON dbo.AccountRequest(RequestedUsername) WHERE Status = 'Pending';
     CREATE INDEX IX_AccountRequest_StatusSubmitted ON dbo.AccountRequest(Status, SubmittedAt DESC);
 END;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_AccountRequest_PendingEmployee' AND object_id = OBJECT_ID(N'dbo.AccountRequest'))
+    CREATE UNIQUE INDEX UX_AccountRequest_PendingEmployee ON dbo.AccountRequest(EmpId) WHERE Status = 'Pending';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_AccountRequest_PendingUsername' AND object_id = OBJECT_ID(N'dbo.AccountRequest'))
+    CREATE UNIQUE INDEX UX_AccountRequest_PendingUsername ON dbo.AccountRequest(RequestedUsername) WHERE Status = 'Pending';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AccountRequest_StatusSubmitted' AND object_id = OBJECT_ID(N'dbo.AccountRequest'))
+    CREATE INDEX IX_AccountRequest_StatusSubmitted ON dbo.AccountRequest(Status, SubmittedAt DESC);
 
 COMMIT TRANSACTION;

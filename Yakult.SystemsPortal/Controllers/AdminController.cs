@@ -227,6 +227,43 @@ public sealed class AdminController : Controller
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> MailSending([FromServices] IMailSendingPause mailPause)
+    {
+        if (!User.HasClaim("IsDeveloper", "true"))
+        {
+            return Forbid();
+        }
+
+        var tableReady = await mailPause.IsTableReadyAsync();
+        var paused = tableReady && await mailPause.IsPausedAsync();
+        return View(new MailSendingViewModel { TableReady = tableReady, Paused = paused });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetMailPaused(bool paused, [FromServices] IMailSendingPause mailPause)
+    {
+        if (!User.HasClaim("IsDeveloper", "true"))
+        {
+            return Forbid();
+        }
+
+        if (!await mailPause.IsTableReadyAsync())
+        {
+            TempData["MailSendingError"] = "Run Migration_MailSendingPause_CreateTable.sql on this portal's database first.";
+            return RedirectToAction(nameof(MailSending));
+        }
+
+        var userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedUserId) ? parsedUserId : (int?)null;
+        await mailPause.SetPausedAsync(paused, userId);
+        _logger.LogWarning("Mail sending {State} by developer {UserId}", paused ? "PAUSED" : "resumed", userId);
+        TempData["MailSendingStatus"] = paused
+            ? "Mail sending is PAUSED. This portal sends no asset approver, Help IT or request form emails."
+            : "Mail sending is ON again.";
+        return RedirectToAction(nameof(MailSending));
+    }
+
     public async Task<IActionResult> ConnectionProperties()
     {
         if (!User.HasClaim("IsDeveloper", "true"))

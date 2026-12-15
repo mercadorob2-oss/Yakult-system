@@ -34,7 +34,8 @@
         new { Group = "Content", Label = "Employee Resources", Controller = "EmployeeResourcesAdmin", Action = "Index", Icon = "resources", Visible = canManageResources },
         new { Group = "Content", Label = "FAQ & Company Policy", Controller = "CompanyInfoAdmin", Action = "Index", Icon = "policy", Visible = canManageContent },
         new { Group = "System", Label = "Portal Notice", Controller = "Admin", Action = "Settings", Icon = "notice", Visible = isDeveloper },
-        new { Group = "System", Label = "Database Connection", Controller = "Admin", Action = "ConnectionProperties", Icon = "database", Visible = isDeveloper }
+        new { Group = "System", Label = "Database Connection", Controller = "Admin", Action = "ConnectionProperties", Icon = "database", Visible = isDeveloper },
+        new { Group = "System", Label = "Mail Sending", Controller = "Admin", Action = "MailSending", Icon = "notice", Visible = isDeveloper }
     };
     bool IsCurrent(string controller, string action) => string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase)
         && (controller != "Admin" || string.Equals(currentAction, action, StringComparison.OrdinalIgnoreCase)

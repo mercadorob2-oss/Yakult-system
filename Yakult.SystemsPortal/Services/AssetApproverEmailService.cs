@@ -14,6 +14,7 @@ namespace Yakult.SystemsPortal.Services;
 public interface IAssetApproverEmailService
 {
     Task NotifySupervisorsAsync(int assetRequestId, string requestNumber, string requesterName, string organization, string summary, bool isReplacement);
+    Task NotifyManagersAsync(int assetRequestId, string requestNumber, string requesterName, string organization, string summary, bool isReplacement);
 }
 
 /// <summary>Sends one finished message. Replaced in tests so no real mail leaves the machine.</summary>
@@ -23,13 +24,19 @@ public interface IApproverMailTransport
 }
 
 /// <summary>Plain SMTP, using the same HelpIt:Email settings as the IT notification.</summary>
-public sealed class HelpItApproverMailTransport(IConfiguration configuration, ILogger<HelpItApproverMailTransport> logger) : IApproverMailTransport
+public sealed class HelpItApproverMailTransport(IConfiguration configuration, IMailSendingPause mailPause, ILogger<HelpItApproverMailTransport> logger) : IApproverMailTransport
 {
     /// <summary>The longest one send may take. An approval waits on the send, so this bounds the wait.</summary>
     private const int TimeoutMs = 15_000;
 
     public async Task SendAsync(string to, string subject, string htmlBody)
     {
+        if (await mailPause.IsPausedAsync())
+        {
+            logger.LogWarning("[ApproverEmail] mail is paused - email to {To} not sent", to);
+            return;
+        }
+
         var settings = configuration.GetSection("HelpIt:Email");
         var server = settings["SmtpServer"];
         var from = settings["FromEmail"];
@@ -68,6 +75,7 @@ public sealed class AssetApproverEmailService(
     ILogger<AssetApproverEmailService> logger) : IAssetApproverEmailService
 {
     private const string Kind = "ASSET_PENDING_SUPERVISOR";
+    private const string ManagerKind = "ASSET_PENDING_MANAGER";
 
     /// <summary>How many emails for one request go out at the same time.</summary>
     private const int MaxParallelSends = 4;
@@ -79,8 +87,16 @@ public sealed class AssetApproverEmailService(
         public string? Detail { get; set; }
     }
 
-    public async Task NotifySupervisorsAsync(
-        int assetRequestId, string requestNumber, string requesterName, string organization, string summary, bool isReplacement)
+    public Task NotifySupervisorsAsync(
+        int assetRequestId, string requestNumber, string requesterName, string organization, string summary, bool isReplacement) =>
+        SendApproverEmailsAsync("supervisor", Kind, assetRequestId, requestNumber, requesterName, organization, summary, isReplacement);
+
+    public Task NotifyManagersAsync(
+        int assetRequestId, string requestNumber, string requesterName, string organization, string summary, bool isReplacement) =>
+        SendApproverEmailsAsync("manager", ManagerKind, assetRequestId, requestNumber, requesterName, organization, summary, isReplacement);
+
+    private async Task SendApproverEmailsAsync(
+        string role, string kind, int assetRequestId, string requestNumber, string requesterName, string organization, string summary, bool isReplacement)
     {
         try
         {
@@ -90,17 +106,19 @@ public sealed class AssetApproverEmailService(
             if (!enabled) return;
 
             string subject = $"Asset request {requestNumber} needs your approval";
-            var recipients = await repository.GetSupervisorRecipientsAsync(assetRequestId);
+                    var recipients = role == "manager"
+                ? await repository.GetManagerRecipientsAsync(assetRequestId)
+                : await repository.GetSupervisorRecipientsAsync(assetRequestId);
             if (recipients.Count == 0)
             {
-                logger.LogWarning("No Supervisor was found to email for asset request {Number}.", requestNumber);
-                await repository.LogAssetEmailAsync(assetRequestId, requestNumber, Kind, null, subject, "Skipped", "No Supervisor was found for the requester's department.");
+                logger.LogWarning("No {Role} was found to email for asset request {Number}.", role, requestNumber);
+                await repository.LogAssetEmailAsync(assetRequestId, requestNumber, kind, null, subject, "Skipped", $"No {(role == "manager" ? "Manager" : "Supervisor")} was found for the requester's department.");
                 return;
             }
 
             string message = $"{requesterName}{(string.IsNullOrWhiteSpace(organization) ? string.Empty : $" ({organization})")} requested: {summary}. Please review and sign.";
             string baseUrl = (configuration["AssetEmail:RequestPortalUrl"] ?? string.Empty).TrimEnd('/');
-            string link = baseUrl.Length > 0 ? $"{baseUrl}/AssetRequest/Details/{assetRequestId}?role=supervisor" : string.Empty;
+            string link = baseUrl.Length > 0 ? $"{baseUrl}/AssetRequest/Details/{assetRequestId}?role={role}" : string.Empty;
             string html = BuildBody(subject, message, requestNumber, isReplacement ? "Replacement" : "New item", requesterName, organization, summary, link, shared: false);
             string sharedHtml = BuildBody(subject, message, requestNumber, string.Empty, string.Empty, string.Empty, string.Empty, link, shared: true);
 
@@ -110,13 +128,13 @@ public sealed class AssetApproverEmailService(
             {
                 if (string.IsNullOrWhiteSpace(person.Address) || !MailAddress.TryCreate(person.Address, out _))
                 {
-                    await repository.LogAssetEmailAsync(assetRequestId, requestNumber, Kind, person, subject, "Skipped",
+                    await repository.LogAssetEmailAsync(assetRequestId, requestNumber, kind, person, subject, "Skipped",
                         string.IsNullOrWhiteSpace(person.Address) ? "No email address on file." : "The address on file is not a valid email address.");
                     continue;
                 }
                 if (!sentTo.Add(person.Address))
                 {
-                    await repository.LogAssetEmailAsync(assetRequestId, requestNumber, Kind, person, subject, "Skipped",
+                    await repository.LogAssetEmailAsync(assetRequestId, requestNumber, kind, person, subject, "Skipped",
                         "Same address as another recipient, which already received it.");
                     continue;
                 }
@@ -146,7 +164,7 @@ public sealed class AssetApproverEmailService(
             });
 
             foreach (var item in toSend)
-                await repository.LogAssetEmailAsync(assetRequestId, requestNumber, Kind, item.Person, subject, item.Status, item.Detail);
+                await repository.LogAssetEmailAsync(assetRequestId, requestNumber, kind, item.Person, subject, item.Status, item.Detail);
         }
         catch (Exception ex)
         {
