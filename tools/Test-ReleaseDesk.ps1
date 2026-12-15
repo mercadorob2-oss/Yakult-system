@@ -47,7 +47,7 @@ try {
     $lease = [IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None')
     try { Assert-Rejected { $other = [IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None'); $other.Dispose() } 'concurrent build lock' }
     finally { $lease.Dispose() }
-    foreach ($name in @('YakultReleaseDesk.ps1','ReleaseDesk.Services.ps1','Inspect-DeskRelease.ps1','ReleaseDesk.Core.ps1','Build-DesktopRelease.ps1')) {
+    foreach ($name in @('YakultReleaseDesk.ps1','ReleaseDesk.Services.ps1','Inspect-DeskRelease.ps1','ReleaseDesk.Core.ps1','ReleaseDesk.Apps.ps1','Build-DesktopRelease.ps1')) {
         $tokens = $null; $errors = $null
         [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $installerFolder $name), [ref]$tokens, [ref]$errors)
         if ($errors.Count) { throw ($errors | Out-String) }

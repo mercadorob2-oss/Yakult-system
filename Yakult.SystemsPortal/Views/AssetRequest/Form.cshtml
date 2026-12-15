@@ -23,7 +23,7 @@
             <p>
                 @if (isReplacement)
                 {
-                    <text>Pick the asset that needs replacing. Your department Supervisor approves first, then IT inspects it before a Manager and the Comptroller approve.</text>
+                    <text>Pick the asset that needs replacing. Your department Supervisor approves first, then a Manager. The IT Secretary decides the item, then IT inspects the asset, the IT Manager signs, the Comptroller approves, and Materials completes the purchase request.</text>
                 }
                 else
                 {
@@ -33,9 +33,12 @@
         </div>
         <aside class="faq-hero__summary" aria-label="Approval path">
             <span><strong>1</strong>Supervisor</span>
-            <span><strong>2</strong>IT</span>
-            <span><strong>3</strong>Manager</span>
-            <span><strong>4</strong>Comptroller</span>
+            <span><strong>2</strong>Manager</span>
+            <span><strong>3</strong>IT Secretary</span>
+            <span><strong>4</strong>IT review</span>
+            <span><strong>5</strong>IT Manager</span>
+            <span><strong>6</strong>Comptroller</span>
+            <span><strong>7</strong>Materials</span>
         </aside>
     </div>
 </header>
@@ -103,7 +106,7 @@
 
                     <div class="rf-section-heading">
                         <span aria-hidden="true">3</span>
-                        <div><h2>@(isReplacement ? "Why replace them?" : "Why do you need them?")</h2><p>One reason covers everything above. Your Supervisor, IT, the Manager and the Comptroller read it.</p></div>
+                        <div><h2>@(isReplacement ? "Why replace them?" : "Why do you need them?")</h2><p>One reason covers everything above. Your Supervisor, the Manager, IT, the IT Manager and the Comptroller read it.</p></div>
                     </div>
                     <div class="rf-field">
                         <label for="Justification">@(isReplacement ? "What is wrong with them?" : "Reason") <span class="rf-star">*</span></label>
@@ -123,21 +126,40 @@
 
         <aside class="rf-side" aria-label="What happens next">
             <span class="portal-eyebrow">What happens next</span>
-            <h2>Five steps to approval</h2>
-            <ol class="rf-timeline">
-                <li data-step="1"><strong>Your department Supervisor approves</strong>They sign first. This step is skipped if you are a Supervisor or Manager yourself, or your department has none.</li>
+            <h2>Eight steps to approval</h2>
+            @if (isReplacement)
+              {
+                  <ol class="rf-timeline">
+                      <li data-step="1"><strong>Your Supervisor approves</strong>This step is skipped if you are a Supervisor yourself, or your department has none.</li>
+                      <li data-step="2"><strong>A Manager approves</strong>This step is skipped if you are a Manager yourself.</li>
+                      <li data-step="3"><strong>The IT Secretary decides the item</strong>The IT Secretary chooses which item will be procured.</li>
+                      <li data-step="4"><strong>IT reviews the asset</strong>An IT Supervisor records whether to replace, repair or keep it, and signs.</li>
+                      <li data-step="5"><strong>The IT Manager approves</strong>The IT Manager signs after IT's review.</li>
+                      <li data-step="6"><strong>The Comptroller approves</strong>The final signature.</li>
+                      <li data-step="7"><strong>Materials enters the purchase request</strong>Materials enters the one PR number for the whole request and signs. The request is then approved.</li>
+                      <li data-step="8"><strong>You are notified</strong>Track every step under My requests.</li>
+                  </ol>
+              }
+              else
+              {
+              <ol class="rf-timeline">
+                <li data-step="1"><strong>Your department Supervisor approves</strong>They sign first. This step is skipped if you are a Supervisor yourself, or your department has none.</li>
+                <li data-step="2"><strong>A Manager approves</strong>A Manager of your department or of IT signs. This step is skipped if you are a Manager yourself.</li>
                 @if (isReplacement)
                 {
-                    <li data-step="2"><strong>IT assesses the asset</strong>An IT Supervisor records its condition and whether to replace, repair or keep it, and signs.</li>
+                    <li data-step="3"><strong>IT assesses the asset</strong>An IT Supervisor records its condition and whether to replace, repair or keep it, and signs.</li>
                 }
                 else
                 {
-                    <li data-step="2"><strong>IT reviews it</strong>An IT Supervisor confirms the item to buy and its estimated cost, and signs.</li>
+                    <li data-step="3"><strong>IT Secretary decides the item</strong>The IT Secretary chooses which item will be procured.</li>
+                <li data-step="4"><strong>IT reviews it</strong>An IT Supervisor confirms the item to buy and its estimated cost, and signs.</li>
                 }
-                <li data-step="3"><strong>A Manager approves</strong>A Manager of your department or of IT signs.</li>
-                <li data-step="4"><strong>The Comptroller approves</strong>The final signature.</li>
-                <li data-step="5"><strong>You are notified</strong>Track every step under My requests.</li>
+                <li data-step="5"><strong>An IT Manager approves</strong>An IT Manager confirms IT's review and signs. This step is skipped if you are an IT Manager yourself.</li>
+                <li data-step="6"><strong>The Comptroller approves</strong>The final signature.</li>
+                <li data-step="7"><strong>Materials enters the purchase request</strong>Materials enters the one PR number for the whole request and signs.</li>
+                <li data-step="8"><strong>You are notified</strong>Track every step under My requests.</li>
             </ol>
+            }
             <div class="rf-tip">
                 @if (isReplacement)
                 {

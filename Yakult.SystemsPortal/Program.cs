@@ -48,6 +48,7 @@ builder.Services.AddSession(options =>
 // Database authentication services
 builder.Services.AddSingleton<IProtectedPortalStateStore, ProtectedPortalStateStore>();
 builder.Services.AddSingleton<IConnectionStringProvider, ConnectionStringProvider>();
+builder.Services.AddScoped<IMailSendingPause, MailSendingPause>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IPortalCardRepository, PortalCardRepository>();
 builder.Services.AddScoped<IPortalContentRepository, PortalContentRepository>();
@@ -63,6 +64,7 @@ builder.Services.AddScoped<IRequesterResolver, RequesterResolver>();
 builder.Services.AddScoped<IRequestFormsNotificationService, RequestFormsNotificationService>();
 builder.Services.AddScoped<IApproverMailTransport, HelpItApproverMailTransport>();
 builder.Services.AddScoped<IAssetApproverEmailService, AssetApproverEmailService>();
+builder.Services.AddScoped<IAssetAssessmentEmailService, AssetAssessmentEmailService>();
 builder.Services.AddScoped<IConnectionPageAccessGate, ConnectionPageAccessGate>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

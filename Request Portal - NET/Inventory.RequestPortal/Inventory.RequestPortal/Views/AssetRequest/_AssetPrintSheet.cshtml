@@ -10,13 +10,20 @@
     var itSign = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "IT");
     var manager = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "Manager");
     var comptroller = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "Comptroller");
+    var itManagerSign = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "ITManager");
+    var itSecretarySign = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "ITSecretary");
+    var materialsSign = req.Approvals.FirstOrDefault(a => a.ApprovalRole == "Materials");
 
     // Signature slots: the printed copy only lists steps that happened; the preview lists every step that is still to come.
     var slots = new List<(string Key, string Label, AssetApprovalViewModel? Row)>();
     if (preview ? req.SupervisorStepApplies : supSign != null) slots.Add(("supervisor", "Supervisor approval", supSign));
-    slots.Add(("it", "IT review", itSign));
     if (preview ? !req.RequesterIsManager : manager != null) slots.Add(("manager", "Manager approval", manager));
+    slots.Add(("itsecretary", "IT Secretary decision", itSecretarySign));
+    slots.Add(("it", "IT review", itSign));
+    // The preview cannot tell whether the requester is an IT Manager, so it always shows this slot.
+    if (preview || itManagerSign != null) slots.Add(("itmanager", "IT Manager approval", itManagerSign));
     slots.Add(("comptroller", "Comptroller approval", comptroller));
+    slots.Add(("materials", "Materials (purchase request)", materialsSign));
     if (!preview) slots = slots.Where(s => s.Row != null).ToList();
 }
 <div class="sheet @(preview ? "is-preview" : "")">
@@ -34,6 +41,7 @@
         <tr><td>Branch / Company</td><td>@req.BranchName, @req.CompanyName</td></tr>
         <tr><td>Date requested</td><td>@req.CreatedDate.ToLocalTime().ToString("MMMM d, yyyy")</td></tr>
         <tr><td>Date approved</td><td>@(req.CompletedDate.HasValue && approved ? req.CompletedDate.Value.ToLocalTime().ToString("MMMM d, yyyy") : "-")</td></tr>
+        @if (!string.IsNullOrWhiteSpace(req.PurchaseRequestNo)) { <tr><td>Purchase request</td><td>@req.PurchaseRequestNo</td></tr> }
     </table>
 
     <h2>Reason</h2>

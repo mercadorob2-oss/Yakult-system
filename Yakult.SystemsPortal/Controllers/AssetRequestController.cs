@@ -9,7 +9,7 @@ namespace Yakult.SystemsPortal.Controllers;
 
 /// <summary>
 /// The asset forms under Request Forms: New Item and Replacement, plus the status page for a
-/// request. Submissions land in dbo.AssetRequest, first with the department Supervisor (PendingSupervisor) or straight with IT (PendingIT) when that step does not apply. IT review, Manager approval
+/// request. Submissions land in dbo.AssetRequest, first with the department Supervisor (PendingSupervisor), or with the Manager (PendingManager) or IT (PendingIT) when earlier steps do not apply. Then Manager approval, IT review and Comptroller approval follow in the Request Portal.
 /// and Comptroller approval are done in the Request Portal.
 /// </summary>
 [Authorize]
@@ -21,6 +21,7 @@ public sealed class AssetRequestController : Controller
     private readonly IHelpItRepository _helpIt;
     private readonly IRequestFormsNotificationService _mail;
     private readonly IAssetApproverEmailService _approverMail;
+        private readonly IAssetAssessmentEmailService _assessmentMail;
     private readonly IDemoModeService _demo;
     private readonly ILogger<AssetRequestController> _logger;
 
@@ -33,11 +34,13 @@ public sealed class AssetRequestController : Controller
         IHelpItRepository helpIt,
         IRequestFormsNotificationService mail,
         IAssetApproverEmailService approverMail,
+          IAssetAssessmentEmailService assessmentMail,
         IDemoModeService demo,
         ILogger<AssetRequestController> logger)
     {
         _mail = mail;
         _approverMail = approverMail;
+        _assessmentMail = assessmentMail;
         _demo = demo;
         _repository = repository;
         _requesters = requesters;
@@ -65,6 +68,80 @@ public sealed class AssetRequestController : Controller
         string.Equals(type, "replacement", StringComparison.OrdinalIgnoreCase)
             ? RedirectToAction(nameof(Replacement))
             : RedirectToAction(nameof(NewItem));
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CompleteAssessment(AssessmentCompleteInput input)
+    {
+        if (_demo.IsEnabled(HttpContext))
+        {
+            TempData["RequestFormsSuccess"] = "Demo mode: nothing was saved and nobody was notified.";
+            return RedirectToAction(nameof(Details), new { id = input.AssetRequestId });
+        }
+
+        var requester = await _requesters.ResolveAsync(User);
+        if (requester == null) return RedirectToAction("Index", "RequestForms");
+
+        string reason = (input.Justification ?? string.Empty).Trim();
+        string recommendation = (input.ITRecommendation ?? string.Empty).Trim();
+        string? error = null;
+        if (reason.Length < 10) error = "Please explain why the replacement is needed (at least 10 characters).";
+        else if (recommendation.Length < 10) error = "Enter the IT recommendation you were given (at least 10 characters).";
+
+        AssetRequestDetail? detail = null;
+        if (error == null)
+        {
+            detail = await _repository.GetMyRequestAsync(input.AssetRequestId, requester);
+            if (detail == null || detail.Status != AssetRequestStatus.PendingAssessment)
+                error = "This request is not waiting for an IT assessment any more.";
+        }
+
+        AssetRoute? route = null;
+        if (error == null)
+        {
+            route = await _repository.ResolveRouteAsync(requester);
+            if (!route.Ready)
+                error = "Department Supervisor approval is not switched on yet, so this request cannot be sent. Please contact IT Support.";
+        }
+
+        if (error == null && !await _repository.CompleteAssessmentAsync(input.AssetRequestId, requester, reason, recommendation, route!.InitialStatus))
+            error = "This request was already completed or changed. Nothing was changed.";
+
+        if (error != null)
+        {
+            TempData["RequestFormsError"] = error;
+            return RedirectToAction(nameof(Details), new { id = input.AssetRequestId });
+        }
+
+        string summary = "Replace " + (detail!.Lines.FirstOrDefault()?.ReplacesName ?? "the selected asset")
+            + (detail.Lines.Count > 1 ? $" (+{detail.Lines.Count - 1} more)" : string.Empty);
+        string detailsUrl = Url.Action(nameof(Details), "AssetRequest", new { id = input.AssetRequestId }, Request.Scheme)!;
+        var mail = await NotifyRouteAsync(route!, input.AssetRequestId, detail.RequestNumber, requester, summary, reason, detailsUrl, isReplacement: true);
+        _logger.LogInformation("{Requester} completed the IT assessment step of {Number}.", requester.Name, detail.RequestNumber);
+        TempData["RequestFormsSuccess"] = $"Your request {detail.RequestNumber} was submitted. {mail.Message}";
+        return RedirectToAction(nameof(Details), new { id = input.AssetRequestId });
+    }
+
+    /// <summary>Tells the first approvers of a request (bell and email), as the submit step does for a new request.</summary>
+    private async Task<RequestFormsNotificationResult> NotifyRouteAsync(
+        AssetRoute route, int id, string number, AssetRequester requester, string summary, string justification, string detailsUrl, bool isReplacement)
+    {
+        string organization = string.Join(", ", new[] { requester.DepartmentName, requester.BranchName }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        if (route.StartsWithSupervisor)
+        {
+            await _repository.NotifySupervisorsAsync(id, number, requester.Name, summary);
+            await _approverMail.NotifySupervisorsAsync(id, number, requester.Name, organization, summary, isReplacement);
+            return new(true, "Your department Supervisor has been notified in the Request Portal. IT receives the request after they sign.");
+        }
+        if (route.InitialStatus == AssetRequestStatus.PendingManager)
+        {
+            await _repository.NotifyManagersAsync(id, number, requester.Name, summary);
+            await _approverMail.NotifyManagersAsync(id, number, requester.Name, organization, summary, isReplacement);
+            return new(true, "Your department Manager has been notified in the Request Portal. IT receives the request after the Manager signs.");
+        }
+        await _repository.NotifyItAsync(id, number, requester.Name, summary);
+        return await _mail.NotifyItAsync(number, isReplacement ? "Replacement" : "New item", requester, summary, justification, detailsUrl);
+    }
 
     private async Task<IActionResult> ShowFormAsync(string requestType)
     {
@@ -202,10 +279,8 @@ public sealed class AssetRequestController : Controller
             if (isReplacement)
             {
                 var ordered = lines.Select(l => assets.First(a => a.ItemId == l.ReplacesItemId!.Value)).ToList();
-                (id, number) = await _repository.CreateReplacementRequestAsync(requester, new ReplacementRequestInput
-                {
-                    Justification = justification
-                }, ordered, route.InitialStatus);
+                // A replacement follows the same approval route as a new item. The IT Secretary decides the item after the approvals.
+                (id, number) = await _repository.CreateAssessmentRequestAsync(requester, ordered, justification, route!.InitialStatus);
                 summary = "Replace " + ordered[0].Name + (ordered.Count > 1 ? $" (+{ordered.Count - 1} more)" : string.Empty);
             }
             else
@@ -226,7 +301,13 @@ public sealed class AssetRequestController : Controller
             _logger.LogInformation("{Requester} submitted {Type} asset request {Number}.", requester.Name, input.RequestType, number);
             string detailsUrl = Url.Action(nameof(Details), "AssetRequest", new { id }, Request.Scheme)!;
             RequestFormsNotificationResult mail;
-            if (route.StartsWithSupervisor)
+            if (isReplacement)
+            {
+                mail = await _assessmentMail.SendAsync(id, number, requester.Name,
+                    string.Join(", ", new[] { requester.DepartmentName, requester.BranchName }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    justification, assets.Select(a => a.Name).ToList());
+            }
+            else if (route.StartsWithSupervisor)
             {
                 // IT only receives the request after the department Supervisor has signed it.
                 await _repository.NotifySupervisorsAsync(id, number, requester.Name, summary);
@@ -234,6 +315,15 @@ public sealed class AssetRequestController : Controller
                     string.Join(", ", new[] { requester.DepartmentName, requester.BranchName }.Where(x => !string.IsNullOrWhiteSpace(x))),
                     summary, isReplacement);
                 mail = new(true, "Your department Supervisor has been notified in the Request Portal. IT receives the request after they sign.");
+            }
+            else if (route.InitialStatus == AssetRequestStatus.PendingManager)
+            {
+                // The requester's Manager signs first: the Supervisor step is skipped for an approver position, or the department has no Supervisor.
+                await _repository.NotifyManagersAsync(id, number, requester.Name, summary);
+                await _approverMail.NotifyManagersAsync(id, number, requester.Name,
+                    string.Join(", ", new[] { requester.DepartmentName, requester.BranchName }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    summary, isReplacement);
+                mail = new(true, "Your department Manager has been notified in the Request Portal. IT receives the request after the Manager signs.");
             }
             else
             {
@@ -244,9 +334,12 @@ public sealed class AssetRequestController : Controller
             HttpContext.Session.SetInt32(SessionCountKey, (HttpContext.Session.GetInt32(SessionCountKey) ?? 0) + 1);
             HttpContext.Session.SetString(SessionLastKey, number);
 
-            string first = route.StartsWithSupervisor ? "Your department Supervisor approves it first, then " : string.Empty;
-            string it = isReplacement ? "IT assesses the asset" : "IT reviews it";
-            string done = $"Your request {number} was submitted. {first}{(first.Length > 0 ? it : char.ToUpper(it[0]) + it.Substring(1) + " first")}, then your Manager and the Comptroller approve it.";
+            string done = route.InitialStatus switch
+            {
+                AssetRequestStatus.PendingSupervisor => $"Your request {number} was submitted. Your department Supervisor approves it first. Then the Manager, the IT Secretary, IT, the IT Manager, the Comptroller and Materials follow, skipping any step that does not apply to you.",
+                AssetRequestStatus.PendingManager => $"Your request {number} was submitted. Your Manager approves it first. Then the IT Secretary, IT, the IT Manager, the Comptroller and Materials follow.",
+                _ => $"Your request {number} was submitted. The IT Secretary decides the item next, then IT reviews it, the IT Manager signs, the Comptroller approves, and Materials completes the purchase request."
+            };
 
             if (IsAjax())
             {

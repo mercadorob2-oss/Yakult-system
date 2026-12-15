@@ -5,20 +5,28 @@ namespace Yakult.SystemsPortal.Models;
 /// <summary>Status values stored in dbo.AssetRequest.Status.</summary>
 public static class AssetRequestStatus
 {
+    public const string PendingAssessment = "PendingAssessment";
     public const string PendingSupervisor = "PendingSupervisor";
     public const string PendingIT = "PendingIT";
     public const string PendingManager = "PendingManager";
+    public const string PendingITManager = "PendingITManager";
     public const string PendingComptroller = "PendingComptroller";
+    public const string PendingITSecretary = "PendingITSecretary";
+    public const string PendingMaterials = "PendingMaterials";
     public const string Approved = "Approved";
     public const string Rejected = "Rejected";
     public const string Cancelled = "Cancelled";
 
     public static string Display(string? status) => status switch
     {
+        PendingAssessment => "Waiting for IT assessment",
         PendingSupervisor => "Waiting for your department Supervisor",
         PendingIT => "With IT for review",
         PendingManager => "Waiting for Manager approval",
+        PendingITManager => "Waiting for IT Manager approval",
         PendingComptroller => "Waiting for Comptroller approval",
+        PendingITSecretary => "Waiting for the IT Secretary's item decision",
+        PendingMaterials => "Waiting for Materials (purchase request)",
         Approved => "Approved",
         Rejected => "Rejected",
         Cancelled => "Cancelled",
@@ -28,10 +36,14 @@ public static class AssetRequestStatus
     /// <summary>Short label for chips and tight spaces.</summary>
     public static string Short(string? status) => status switch
     {
+        PendingAssessment => "IT assessment",
         PendingSupervisor => "With Supervisor",
         PendingIT => "With IT",
         PendingManager => "With Manager",
+        PendingITManager => "With IT Manager",
         PendingComptroller => "With Comptroller",
+        PendingITSecretary => "With IT Secretary",
+        PendingMaterials => "With Materials",
         Approved => "Approved",
         Rejected => "Rejected",
         Cancelled => "Cancelled",
@@ -42,22 +54,25 @@ public static class AssetRequestStatus
     public static string Tone(string? status) => status switch
     {
         Approved => "ok",
-        PendingSupervisor or PendingIT or PendingManager or PendingComptroller => "wait",
+        PendingAssessment or PendingSupervisor or PendingIT or PendingManager or PendingITSecretary or PendingITManager or PendingComptroller or PendingMaterials => "wait",
         Rejected => "bad",
         _ => "off"
     };
 
     public static bool IsOpen(string? status) =>
-        status is PendingSupervisor or PendingIT or PendingManager or PendingComptroller;
+        status is PendingAssessment or PendingSupervisor or PendingIT or PendingManager or PendingITSecretary or PendingITManager or PendingComptroller or PendingMaterials;
 
     /// <summary>1-based position on the progress tracker; 0 when the request ended without approval.</summary>
     public static int ProgressStep(string? status) => status switch
     {
         PendingSupervisor => 1,
-        PendingIT => 2,
-        PendingManager => 3,
-        PendingComptroller => 4,
-        Approved => 5,
+        PendingManager => 2,
+        PendingITSecretary => 3,
+        PendingIT => 4,
+        PendingITManager => 5,
+        PendingComptroller => 6,
+        PendingMaterials => 7,
+        Approved => 8,
         _ => 0
     };
 }
@@ -191,6 +206,15 @@ public sealed class AssetRequestDetail
     public string Status { get; set; } = string.Empty;
     public string Justification { get; set; } = string.Empty;
     public string? RejectionReason { get; set; }
+
+    /// <summary>The requester's short problem description, sent with the IT assessment email.</summary>
+    public string? AssessmentNote { get; set; }
+
+    /// <summary>The purchase request number Materials recorded for the whole request. Null until the request is approved.</summary>
+    public string? PurchaseRequestNo { get; set; }
+
+    /// <summary>The IT recommendation the requester typed when completing the request.</summary>
+    public string? ITRecommendation { get; set; }
     public string? RequesterName { get; set; }
     public string? CompanyName { get; set; }
     public string? BranchName { get; set; }
@@ -206,7 +230,8 @@ public sealed class AssetRequestDetail
 
     public bool IsReplacement => string.Equals(RequestType, "Replacement", StringComparison.OrdinalIgnoreCase);
     /// <summary>The requester can still withdraw the request until IT has signed its review.</summary>
-    public bool CanCancel => Status == AssetRequestStatus.PendingSupervisor || Status == AssetRequestStatus.PendingIT;
+    public bool CanCancel => Status == AssetRequestStatus.PendingAssessment || Status == AssetRequestStatus.PendingSupervisor || Status == AssetRequestStatus.PendingITSecretary || Status == AssetRequestStatus.PendingIT
+        || (Status == AssetRequestStatus.PendingManager && !Steps.Any(s => s.Role == "IT" && s.Decision == "Approved"));
 }
 
 /// <summary>
@@ -275,6 +300,14 @@ public sealed class AssetLineInput
     public int? ReplacesItemId { get; set; }
 }
 /// <summary>Everything the single Asset Request form can post. RequestType decides which fields are used.</summary>
+/// <summary>What the requester adds to a replacement once IT has given a recommendation (the second step of a replacement).</summary>
+public sealed class AssessmentCompleteInput
+{
+    public int AssetRequestId { get; set; }
+    public string? Justification { get; set; }
+    public string? ITRecommendation { get; set; }
+}
+
 public sealed class AssetRequestInput : OrganizationInput
 {
     /// <summary>"New" or "Replacement".</summary>
@@ -368,12 +401,12 @@ public static class RequestFormCatalog
                 new RequestFormInfo(
                     "Request a new item",
                     "Ask for something you do not have yet, such as a computer. You do not need to know the exact model.",
-                    "Department Supervisor, IT review, then Manager and Comptroller approval",
+                    "Department Supervisor, Manager, then IT Secretary, IT review, IT Manager and Comptroller approval, then Materials",
                     "AssetRequest", "NewItem", "plus"),
                 new RequestFormInfo(
                     "Request a replacement",
                     "An asset you use is broken or no longer works. IT assesses it before the request is approved.",
-                    "Department Supervisor, IT assessment, then Manager and Comptroller approval",
+                    "Department Supervisor, Manager, then IT Secretary, IT assessment, IT Manager and Comptroller approval, then Materials",
                     "AssetRequest", "Replacement", "swap")
             })
     };

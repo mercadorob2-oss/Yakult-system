@@ -32,16 +32,6 @@
             </a>
         </li>
     }
-    @if (Model.CanUse(AssetRole.IT))
-    {
-        <li>
-            <a class="@Cls(action == "Queue" && role == AssetRole.IT)" style="@Sty(action == "Queue" && role == AssetRole.IT)"
-               asp-controller="AssetRequest" asp-action="Queue" asp-route-role="@AssetRole.IT">
-                <i class="bi bi-clipboard2-check fs-5"></i>
-                <span>IT Review</span>
-            </a>
-        </li>
-    }
     @if (Model.CanUse(AssetRole.Manager))
     {
         <li>
@@ -49,6 +39,16 @@
                asp-controller="AssetRequest" asp-action="Queue" asp-route-role="@AssetRole.Manager">
                 <i class="bi bi-person-check fs-5"></i>
                 <span>Manager Approval</span>
+            </a>
+        </li>
+    }
+    @if (Model.CanUse(AssetRole.IT))
+    {
+        <li>
+            <a class="@Cls(action == "Queue" && role == AssetRole.IT)" style="@Sty(action == "Queue" && role == AssetRole.IT)"
+               asp-controller="AssetRequest" asp-action="Queue" asp-route-role="@AssetRole.IT">
+                <i class="bi bi-clipboard2-check fs-5"></i>
+                <span>IT Review</span>
             </a>
         </li>
     }

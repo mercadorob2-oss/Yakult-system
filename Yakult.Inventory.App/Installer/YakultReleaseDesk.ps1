@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 [CmdletBinding()]
-param([string]$UpdateFolder = '\\ypi-hqfs\my_dept$\IT\ITDSharedFolder\Russel\Yakult_Desktop_Installer\New Versions\patch_versions', [string]$PublishToolsPath, [switch]$ValidateOnly, [string]$PreviewPath, [ValidateSet('Overview','Library','Release','Activity','Groups')][string]$PreviewPage = 'Overview', [switch]$PreviewScrollEnd)
+param([string]$UpdateFolder = '\\ypi-hqfs\my_dept$\IT\ITDSharedFolder\Russel\Yakult_Desktop_Installer\New Versions\patch_versions', [string]$PublishToolsPath, [switch]$ValidateOnly, [string]$PreviewPath, [ValidateSet('Overview','Apps','Library','Release','Activity','Groups')][string]$PreviewPage = 'Overview', [switch]$PreviewScrollEnd)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 Add-Type -AssemblyName System.Windows.Forms
@@ -15,7 +15,7 @@ $script:repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $script:releaseFolder = Join-Path $script:repoRoot 'artifacts\desktop-releases'
 $script:stateFolder = Join-Path $env:LOCALAPPDATA 'Yakult\ReleaseDesk'
 $script:statePath = Join-Path $script:stateFolder 'workspace.json'
-$script:state = @{ Groups = $null; GroupsLayoutRevision = ''; Favorites = @(); Recent = @(); PublishPath = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'publish folder'); Width = 1440; Height = 900; DraftVersion = ''; DraftNotes = '' }
+$script:state = @{ Groups = $null; GroupsLayoutRevision = ''; Favorites = @(); Recent = @(); DevApps = @(); PublishPath = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'publish folder'); Width = 1440; Height = 900; DraftVersion = ''; DraftNotes = '' }
 if (Test-Path -LiteralPath $script:statePath) {
     try {
         $saved = Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json
@@ -44,13 +44,18 @@ $script:job = $null
 $script:catalog = @()
 $script:selected = $null
 . (Join-Path $PSScriptRoot 'ReleaseDesk.Core.ps1')
+. (Join-Path $PSScriptRoot 'ReleaseDesk.Apps.ps1')
 . (Join-Path $PSScriptRoot 'ReleaseDesk.Services.ps1')
 $script:logsFolder = Join-Path $script:stateFolder 'Jobs'
 $script:inspection = $null
 $reader = [Xml.XmlReader]::Create((Join-Path $PSScriptRoot 'ReleaseDesk.xaml'))
 try { $script:window = [Windows.Markup.XamlReader]::Load($reader) } finally { $reader.Dispose() }
+$script:deskIcon = Join-Path $PSScriptRoot 'ReleaseDesk.ico'
+if (Test-Path -LiteralPath $script:deskIcon) {
+    try { $script:window.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$script:deskIcon) } catch { }
+}
 $script:ui = @{}
-foreach ($name in @('Overview','Library','Release','Activity','Folders','PageTitle','PageSubtitle','Status','Navigation','SidebarStatus','NavOverview','NavLibrary','NavFavorites','NavRecent','NavRelease','NavActivity','NavFolders','Refresh','Browse','MetricTools','MetricFavorites','MetricRelease','MetricReady','Packages','PackageEmpty','Search','StateFilter','SourceFilter','ResultCount','Tools','ToolsEmpty','DetailName','DetailSummary','DetailMeta','DetailPath','Preview','LaunchTool','Favorite','Locate','CopyPath','AddToGroup','Version','Notes','Build','BuildPublish','PreviewPublish','Publish','OpenReleases','JobStatus','JobProgress','ViewOutput','CopyOutput','Output','PublishPath','InstallerPath','ChangeFolder','OpenPublish','OpenInstaller','PreferencesPath','PackageChoice','VerifyPackage','ReleaseSummary','FeedSummary','OpenLogs','JobHistory','HistoryDetails','NavGroups','GroupBar','GroupFilter','GroupName','CreateGroup','RenameGroup','DeleteGroup','TargetGroup','AddToGroup','RemoveFromGroup')) {
+foreach ($name in @('Overview','Apps','Library','Release','Activity','Folders','PageTitle','PageSubtitle','Status','Navigation','SidebarStatus','NavOverview','NavApps','NavLibrary','NavFavorites','NavRecent','NavRelease','NavActivity','NavFolders','Refresh','Browse','MetricTools','MetricFavorites','MetricRelease','MetricReady','Packages','PackageEmpty','AddApp','AppSearch','LaunchApp','LocateApp','RemoveApp','AppCount','AppTiles','AppEmpty','Search','StateFilter','SourceFilter','ResultCount','Tools','ToolsEmpty','DetailName','DetailSummary','DetailMeta','DetailPath','Preview','LaunchTool','Favorite','Locate','CopyPath','AddToGroup','Version','Notes','Build','BuildPublish','PreviewPublish','Publish','OpenReleases','JobStatus','JobProgress','ViewOutput','CopyOutput','Output','PublishPath','InstallerPath','ChangeFolder','OpenPublish','OpenInstaller','PreferencesPath','PackageChoice','VerifyPackage','ReleaseSummary','FeedSummary','OpenLogs','JobHistory','HistoryDetails','NavGroups','GroupBar','GroupFilter','GroupName','CreateGroup','RenameGroup','DeleteGroup','TargetGroup','AddToGroup','RemoveFromGroup')) {
     $script:ui[$name] = $script:window.FindName($name)
     if (-not $script:ui[$name]) { throw "Missing WPF control: $name" }
 }
@@ -133,6 +138,33 @@ function Refresh-Library {
     if ($previous) { $script:ui.Tools.SelectedItem = $items | Where-Object { $_.Path -eq $previous -and (-not $previousGroup -or $_.GroupId -eq $previousGroup) } | Select-Object -First 1 }
     $script:ui.ToolsEmpty.Text = if ($script:mode -eq 'Groups') { 'No grouped tools match this view. Add tools from the library using Add to group, or clear the search and filters.' } else { 'No tools match this view. Try a different search or filter.' }
 }
+function Update-AppActions {
+    $app = $script:ui.AppTiles.SelectedItem
+    foreach ($key in 'LaunchApp','LocateApp') { $script:ui[$key].IsEnabled = $null -ne $app }
+    $script:ui.RemoveApp.IsEnabled = $null -ne $app -and [bool]$app.IsCustom
+}
+function Refresh-Apps([string]$SelectPath) {
+    $query = $script:ui.AppSearch.Text.Trim()
+    $apps = @(Get-DeskAppCatalog)
+    $visible = @($apps | Where-Object {
+        -not $query -or (($_.Name + ' ' + $_.Hint + ' ' + $_.Location).IndexOf($query, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+    })
+    $script:ui.AppTiles.ItemsSource = $visible
+    $script:ui.AppCount.Text = if ($query) { "$($visible.Count) of $($apps.Count) apps" } else { "$($apps.Count) apps ready to launch" }
+    $script:ui.AppEmpty.Visibility = if ($visible.Count) { 'Collapsed' } else { 'Visible' }
+    $script:ui.AppEmpty.Text = if ($query) { 'No apps match this search. Clear it or add a new app.' } else { 'No apps found yet. Use Add app to pick any .exe or shortcut.' }
+    if ($SelectPath) { $script:ui.AppTiles.SelectedItem = $visible | Where-Object { $_.Path -eq $SelectPath } | Select-Object -First 1 }
+    Update-AppActions
+}
+function Open-DeskAppLocation {
+    $app = $script:ui.AppTiles.SelectedItem
+    if (-not $app) { return }
+    if ($app.Url) { [Windows.Clipboard]::SetText([string]$app.Url); $script:ui.Status.Text = 'Web app link copied to the clipboard.'; return }
+    $target = Resolve-DeskShortcutTarget $app.Path
+    if (-not $target -or -not (Test-Path -LiteralPath $target)) { $target = $app.Path }
+    if (Test-Path -LiteralPath $target) { Start-Process explorer.exe -ArgumentList ('/select,"' + $target + '"') }
+    else { $script:ui.Status.Text = 'That app is no longer on disk. Remove it or add it again.' }
+}
 function Refresh-Desk {
     $script:catalog = @(Get-ToolCatalog)
     foreach ($tool in $script:catalog) {
@@ -172,22 +204,23 @@ function Refresh-Desk {
     $script:ui.Status.Text = if ($sourceCount -eq 2) { "Refreshed $(Get-Date -Format 'h:mm tt') / $($script:catalog.Count) scripts and shortcuts" } else { 'Publish folder unavailable. Choose its location in Folders & preferences.' }
 }
 function Show-DeskPage([string]$Name) {
-    foreach ($page in 'Overview','Library','Release','Activity','Folders') { $script:ui[$page].Visibility = 'Collapsed' }
+    foreach ($page in 'Overview','Apps','Library','Release','Activity','Folders') { $script:ui[$page].Visibility = 'Collapsed' }
     $script:mode = $Name
     $pageName = if ($Name -in @('Favorites','Recent','Groups')) { 'Library' } else { $Name }
     $script:ui[$pageName].Visibility = 'Visible'
-    $titles = @{ Overview='Your workspace, at a glance'; Library='Scripts & shortcuts'; Groups='Grouped tools'; Favorites='Your favorite tools'; Recent='Recently opened'; Release='Desktop release'; Activity='Activity & output'; Folders='Folders & preferences' }
-    $subtitles = @{ Overview='Build releases and find the tools you use every day.'; Library='Search both folders. Select a card to see its details.'; Groups='Related tools, organized into your own sections. A tool can belong to several groups.'; Favorites='Keep your everyday tools close at hand.'; Recent='Return to tools you opened from this workspace.'; Release='Prepare, review, and publish your next desktop update.'; Activity='Track tool launches and read live release output.'; Folders='Manage your sources and personal workspace.' }
+    $titles = @{ Overview='Your workspace, at a glance'; Apps='Dev toolkit'; Library='Scripts & shortcuts'; Groups='Grouped tools'; Favorites='Your favorite tools'; Recent='Recently opened'; Release='Desktop release'; Activity='Activity & output'; Folders='Folders & preferences' }
+    $subtitles = @{ Overview='Build releases and launch the tools you use every day.'; Apps='Your daily drivers, one click away. Add anything you run often.'; Library='Search both folders. Select a card to see its details.'; Groups='Related tools, organized into your own sections. A tool can belong to several groups.'; Favorites='Keep your everyday tools close at hand.'; Recent='Return to tools you opened from this workspace.'; Release='Prepare, review, and publish your next desktop update.'; Activity='Track tool launches and read live release output.'; Folders='Manage your sources and personal workspace.' }
     $script:ui.PageTitle.Text = $titles[$Name]; $script:ui.PageSubtitle.Text = $subtitles[$Name]
     foreach ($key in $titles.Keys) {
         $nav = $script:ui['Nav' + $key]
-        $nav.Background = if ($key -eq $Name) { '#B9203C' } else { '#182438' }
-        $nav.Foreground = if ($key -eq $Name) { 'White' } else { '#C2CEE0' }
+        $nav.Background = if ($key -eq $Name) { '#0F2E1E' } else { 'Transparent' }
+        $nav.Foreground = if ($key -eq $Name) { '#00FF9C' } else { '#A8C9B4' }
         $nav.BorderBrush = $nav.Background
         $nav.HorizontalContentAlignment = 'Left'
     }
     $script:ui.GroupBar.Visibility = if ($Name -eq 'Groups') { 'Visible' } else { 'Collapsed' }
     if ($pageName -eq 'Library') { Refresh-Library }
+    if ($pageName -eq 'Apps' -and -not $script:ui.AppTiles.Items.Count) { Refresh-Apps }
 }
 function Show-ToolDetails {
     $script:selected = $script:ui.Tools.SelectedItem
@@ -426,7 +459,7 @@ $script:ui.DeleteGroup.Add_Click({
     Save-Workspace; Refresh-GroupChoices; Refresh-Library
 })
 $script:timer.Add_Tick({ Update-DeskJob })
-foreach ($name in 'Overview','Library','Favorites','Groups','Recent','Release','Activity','Folders') {
+foreach ($name in 'Overview','Apps','Library','Favorites','Groups','Recent','Release','Activity','Folders') {
     $script:ui['Nav' + $name].Tag = $name
     $script:ui['Nav' + $name].Add_Click({ param($sender, $eventArgs) Show-DeskPage ([string]$sender.Tag) })
 }
@@ -441,10 +474,18 @@ $script:ui.JobHistory.Add_SelectionChanged({
     }
 })
 $script:ui.Browse.Add_Click({ Show-DeskPage 'Library' })
-$script:ui.Refresh.Add_Click({ Refresh-Desk })
+$script:ui.Refresh.Add_Click({ Refresh-Desk; Refresh-Apps })
 $script:ui.Search.Add_TextChanged({ Refresh-Library })
 $script:ui.StateFilter.Add_SelectionChanged({ Refresh-Library })
 $script:ui.SourceFilter.Add_SelectionChanged({ Refresh-Library })
+$script:ui.AppSearch.Add_TextChanged({ Refresh-Apps })
+$script:ui.AppTiles.Add_SelectionChanged({ Update-AppActions })
+$script:ui.AppTiles.Add_MouseDoubleClick({ if ($script:ui.AppTiles.SelectedItem) { Launch-DeskApp $script:ui.AppTiles.SelectedItem } })
+$script:ui.AppTiles.Add_KeyDown({ param($sender, $eventArgs) if ($eventArgs.Key -eq 'Return' -and $script:ui.AppTiles.SelectedItem) { Launch-DeskApp $script:ui.AppTiles.SelectedItem; $eventArgs.Handled = $true } })
+$script:ui.LaunchApp.Add_Click({ Launch-DeskApp $script:ui.AppTiles.SelectedItem })
+$script:ui.LocateApp.Add_Click({ Open-DeskAppLocation })
+$script:ui.RemoveApp.Add_Click({ Remove-DeskCustomApp })
+$script:ui.AddApp.Add_Click({ Add-DeskCustomApp })
 $script:ui.Tools.Add_SelectionChanged({ Show-ToolDetails })
 $script:ui.LaunchTool.Add_Click({ Open-DeskTool })
 $script:ui.Favorite.Add_Click({
@@ -470,7 +511,7 @@ $script:ui.ChangeFolder.Add_Click({
     try { if ($dialog.ShowDialog() -eq 'OK') { $script:publishToolsPath = $dialog.SelectedPath; Save-Workspace; Refresh-Desk } } finally { $dialog.Dispose() }
 })
 $script:window.Add_PreviewKeyDown({ param($sender,$eventArgs)
-    if ($eventArgs.Key -eq 'F5') { Refresh-Desk; $eventArgs.Handled=$true }
+    if ($eventArgs.Key -eq 'F5') { Refresh-Desk; Refresh-Apps; $eventArgs.Handled=$true }
     if ($eventArgs.Key -eq 'K' -and ([Windows.Input.Keyboard]::Modifiers -band [Windows.Input.ModifierKeys]::Control)) { Show-DeskPage 'Library'; [void]$script:ui.Search.Focus(); $eventArgs.Handled=$true }
 })
 $script:window.Add_Closing({ param($sender,$eventArgs)
@@ -481,6 +522,7 @@ $script:ui.PreferencesPath.Text = $script:statePath
 $script:window.Width = [Math]::Max(960, [Math]::Min([double]$script:state.Width, [Windows.SystemParameters]::WorkArea.Width))
 $script:window.Height = [Math]::Max(600, [Math]::Min([double]$script:state.Height, [Windows.SystemParameters]::WorkArea.Height))
 Refresh-Desk
+Refresh-Apps
 $script:ui.Version.Text = if ($script:releases.Count) { $v = [version]$script:releases[0].Version; '{0}.{1}.{2}.0' -f $v.Major,$v.Minor,($v.Build+1) } else { '1.0.0.0' }
 if ($script:state.DraftVersion) { $script:ui.Version.Text = $script:state.DraftVersion }
 $script:ui.Notes.Text = $script:state.DraftNotes
@@ -489,7 +531,18 @@ Show-DeskPage 'Overview'
 Add-DeskLog "Workspace ready / $($script:catalog.Count) catalog items. F5 refreshes; Ctrl+K searches."
 if ($script:stateWarning) { Add-DeskLog $script:stateWarning }
 if ($ValidateOnly) {
-    foreach ($page in 'Overview','Library','Favorites','Groups','Recent','Release','Activity','Folders') { Show-DeskPage $page }
+    foreach ($page in 'Overview','Apps','Library','Favorites','Groups','Recent','Release','Activity','Folders') { Show-DeskPage $page }
+    Show-DeskPage 'Apps'
+    if ($script:ui.AppTiles.Items.Count) {
+        $appTotal = $script:ui.AppTiles.Items.Count
+        $script:ui.AppSearch.Text = 'NO_MATCH_APP_7C1'; if ($script:ui.AppTiles.Items.Count -ne 0) { throw 'App search did not filter tiles.' }
+        $script:ui.AppSearch.Text = ''
+        if ($script:ui.AppTiles.Items.Count -ne $appTotal) { throw 'Clearing app search did not restore tiles.' }
+        $script:ui.AppTiles.SelectedIndex = 0
+        if (-not $script:ui.LaunchApp.IsEnabled) { throw 'Selecting an app did not enable Launch.' }
+        $script:ui.AppTiles.SelectedIndex = -1
+        Write-Output "Dev toolkit: $appTotal launchable apps discovered, search and selection passed."
+    }
     Show-DeskPage 'Library'
     if ($script:catalog.Count) { $script:ui.Tools.SelectedIndex = 0; Show-ToolDetails }
     $script:ui.Search.Text = 'NO_MATCH_3EFCAC'; if ($script:ui.Tools.Items.Count -ne 0) { throw 'Search did not filter results.' }

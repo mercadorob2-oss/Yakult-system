@@ -176,7 +176,7 @@
                                 </div>
                                 <span class="rf-req__go">View <span aria-hidden="true">&rarr;</span></span>
                                 <div class="rf-req__mini" aria-hidden="true">
-                                    @for (int i = 1; i <= 5; i++)
+                                    @for (int i = 1; i <= 8; i++)
                                     {
                                         <i class="@((r.Status == AssetRequestStatus.Approved || i < step) ? "is-on" : (i == step ? "is-now" : ""))"></i>
                                     }

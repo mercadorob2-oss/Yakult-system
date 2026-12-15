@@ -56,7 +56,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX [IX_Department_ParentDeptId]
         ON [dbo].[Department] ([ParentDeptId] ASC)
-        INCLUDE ([Name], [Active], [ComId]);
+        INCLUDE ([Name], [Active]);
 
     PRINT 'Index IX_Department_ParentDeptId created.';
 END

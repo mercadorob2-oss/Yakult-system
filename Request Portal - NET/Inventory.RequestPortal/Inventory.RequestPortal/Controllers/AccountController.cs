@@ -1,4 +1,4 @@
-using System.Linq;
+ using System.Linq;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Mvc;
@@ -73,21 +73,8 @@ namespace Inventory.RequestPortal.Controllers
             var currentUser = HttpContext.Session.GetObject<UserSessionModel>(SessionKeyUser);
             if (currentUser?.IsLoggedIn == true)
             {
-                // Information Technology department employees land on the Portal Hub
-                // regardless of job title — an IT employee whose Position also happens to
-                // match an approver title (Supervisor, Coordinator, etc.) should still get
-                // to pick Request Portal vs Consumable Management, not be routed straight
-                // into the approver queue. Approvers outside IT keep going straight to
-                // their queue, unchanged.
-                if (currentUser.IsITDepartment)
-                    return RedirectToAction("Index", "PortalHub");
-
-                // Dept accounts are always requesters, never approvers
-                if (!currentUser.IsDepartmentAccountSession
-                    && !string.IsNullOrWhiteSpace(currentUser.EmployeePosition)
-                    && ApproverPositions.Contains(currentUser.EmployeePosition.Trim()))
-                    return RedirectToAction("Landing", "Authorization");
-
+                // Every signed-in user lands on the Portal Hub. Approvers reach their
+                // queue from the hub's Asset Requests card.
                 return RedirectToAction("Index", "PortalHub");
             }
 
@@ -204,17 +191,8 @@ namespace Inventory.RequestPortal.Controllers
                 return Redirect(returnUrl);
             }
 
-            // IT department employees land on the Portal Hub regardless of job title —
-            // see the matching comment in the GET Login branch above.
-            if (userSession.IsITDepartment)
-                return RedirectToAction("Index", "PortalHub");
-
-            // Dept accounts are always requesters; approvers go to their landing page
-            if (!userSession.IsDepartmentAccountSession
-                && !string.IsNullOrWhiteSpace(userSession.EmployeePosition)
-                && ApproverPositions.Contains(userSession.EmployeePosition.Trim()))
-                return RedirectToAction("Landing", "Authorization");
-
+            // Every signed-in user lands on the Portal Hub. Approvers reach their queue
+            // from the hub's Asset Requests card.
             return RedirectToAction("Index", "PortalHub");
         }
 
@@ -307,8 +285,16 @@ namespace Inventory.RequestPortal.Controllers
             var currentUser = HttpContext.Session.GetObject<UserSessionModel>(SessionKeyUser);
             var username = currentUser?.UserName ?? "Unknown";
 
+            // The developer database switch is a per-browser dev setting, not user state.
+            // Keep it through Clear(), otherwise the next login silently falls back to the
+            // appsettings database.
+            var databasePreference = HttpContext.Session.GetObject<DatabasePreference>("DatabasePreference");
+
             // Clear session (same as AppSession.Clear())
             HttpContext.Session.Clear();
+
+            if (databasePreference != null)
+                HttpContext.Session.SetObject("DatabasePreference", databasePreference);
 
             _logger.LogInformation("User {Username} logged out", username);
 

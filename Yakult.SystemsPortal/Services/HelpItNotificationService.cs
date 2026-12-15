@@ -14,10 +14,17 @@ public interface IHelpItNotificationService
 /// <summary>Portal intake notifications have a dedicated support recipient, separate from requester contact details.</summary>
 public sealed class HelpItNotificationService(
     IConfiguration configuration,
+    IMailSendingPause mailPause,
     ILogger<HelpItNotificationService> logger) : IHelpItNotificationService
 {
     public async Task<HelpItNotificationResult> NotifyAsync(HelpItTicketSummary ticket, string contactEmail, string detailsUrl)
     {
+        if (await mailPause.IsPausedAsync())
+        {
+            logger.LogWarning("Help IT notification for {TicketCode} not sent: mail is paused.", ticket.TicketCode);
+            return new(false, "Your ticket is saved in the IT queue. Email notifications are paused right now; you do not need to submit again.");
+        }
+
         var settings = configuration.GetSection("HelpIt:Email");
         var recipient = settings["SupportRecipient"];
         var server = settings["SmtpServer"];

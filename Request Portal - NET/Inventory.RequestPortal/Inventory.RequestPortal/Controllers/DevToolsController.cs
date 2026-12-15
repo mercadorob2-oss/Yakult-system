@@ -394,7 +394,22 @@ namespace Inventory.RequestPortal.Controllers
             }
             if (preference?.UseLocalDatabase == true)
                 return $"[LOCAL] {preference.LocalDatabaseName}";
-            return preference?.DatabaseName ?? "YIMS_PROD";
+            if (!string.IsNullOrWhiteSpace(preference?.DatabaseName))
+                return preference.DatabaseName;
+
+            // No session override: the app is using the appsettings DefaultConnection, so report
+            // that catalog. Returning a hardcoded name made the switcher claim YIMS_PROD while
+            // requests still went to the configured database.
+            var defaultConnStr = _configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
+            try
+            {
+                var catalog = new SqlConnectionStringBuilder(defaultConnStr).InitialCatalog;
+                return string.IsNullOrWhiteSpace(catalog) ? "(unknown)" : catalog;
+            }
+            catch
+            {
+                return "(unknown)";
+            }
         }
     }
 

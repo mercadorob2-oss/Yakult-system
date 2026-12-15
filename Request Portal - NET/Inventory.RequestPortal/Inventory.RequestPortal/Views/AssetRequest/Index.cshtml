@@ -40,7 +40,7 @@
         </div>
     }
 
-    <h6 class="text-muted mb-3">New item and replacement requests are submitted on the Yakult Systems Portal (Request Forms). They arrive here for your department Supervisor, then IT review, then Manager approval, then Comptroller approval. Every step is signed.</h6>
+    <h6 class="text-muted mb-3">New item and replacement requests are submitted on the Yakult Systems Portal (Request Forms). They arrive here for your department Supervisor, then Manager approval, then IT review, then Comptroller approval. Every step is signed.</h6>
 
     <div class="module-grid">
         @if (access.CanUse(AssetRole.Supervisor))
@@ -52,6 +52,18 @@
                     <p class="card-title">Supervisor Approval <span class="badge rounded-pill @(Model.PendingSupervisor > 0 ? "bg-danger" : "bg-secondary")">@Model.PendingSupervisor</span></p>
                     <p class="card-desc">Approve and sign requests from your department before they go to IT.</p>
                     <span class="card-action" style="color:#b45309;">Open Queue &rarr;</span>
+                </div>
+            </a>
+        }
+        @if (access.CanUse(AssetRole.Manager))
+        {
+            <a asp-action="Queue" asp-route-role="@AssetRole.Manager" class="module-card">
+                <div class="accent-bar" style="background:#d50032;"></div>
+                <div class="card-inner">
+                    <div class="watermark"><i class="bi bi-person-check"></i></div>
+                    <p class="card-title">Manager Approval <span class="badge rounded-pill @(Model.PendingManager > 0 ? "bg-danger" : "bg-secondary")">@Model.PendingManager</span></p>
+                    <p class="card-desc">Approve and sign requests from your department after the Supervisor, before they go to IT. IT Managers can approve any request.</p>
+                    <span class="card-action" style="color:#d50032;">Open Queue &rarr;</span>
                 </div>
             </a>
         }
@@ -67,15 +79,39 @@
                 </div>
             </a>
         }
-        @if (access.CanUse(AssetRole.Manager))
+        @if (access.CanUse(AssetRole.ITSecretary))
         {
-            <a asp-action="Queue" asp-route-role="@AssetRole.Manager" class="module-card">
-                <div class="accent-bar" style="background:#d50032;"></div>
+            <a asp-action="Queue" asp-route-role="@AssetRole.ITSecretary" class="module-card">
+                <div class="accent-bar" style="background:#1f7a8c;"></div>
+                <div class="card-inner">
+                    <div class="watermark"><i class="bi bi-journal-check"></i></div>
+                    <p class="card-title">IT Secretary Decision <span class="badge rounded-pill @(Model.PendingITSecretary > 0 ? "bg-danger" : "bg-secondary")">@Model.PendingITSecretary</span></p>
+                    <p class="card-desc">The IT Secretary decides which item will be procured, before the IT review.</p>
+                    <span class="card-action" style="color:#1f7a8c;">Open Queue &rarr;</span>
+                </div>
+            </a>
+        }
+        @if (access.CanUse(AssetRole.Materials))
+        {
+            <a asp-action="Queue" asp-route-role="@AssetRole.Materials" class="module-card">
+                <div class="accent-bar" style="background:#8a6d1f;"></div>
+                <div class="card-inner">
+                    <div class="watermark"><i class="bi bi-box-seam"></i></div>
+                    <p class="card-title">Materials Approval <span class="badge rounded-pill @(Model.PendingMaterials > 0 ? "bg-danger" : "bg-secondary")">@Model.PendingMaterials</span></p>
+                    <p class="card-desc">Materials enters the one purchase request (PR) number for the request and finishes it.</p>
+                    <span class="card-action" style="color:#8a6d1f;">Open Queue &rarr;</span>
+                </div>
+            </a>
+        }
+        @if (access.CanUse(AssetRole.ITManager))
+        {
+            <a asp-action="Queue" asp-route-role="@AssetRole.ITManager" class="module-card">
+                <div class="accent-bar" style="background:#6a4fb3;"></div>
                 <div class="card-inner">
                     <div class="watermark"><i class="bi bi-person-check"></i></div>
-                    <p class="card-title">Manager Approval <span class="badge rounded-pill @(Model.PendingManager > 0 ? "bg-danger" : "bg-secondary")">@Model.PendingManager</span></p>
-                    <p class="card-desc">Approve and sign requests from your department. IT Managers can approve any request.</p>
-                    <span class="card-action" style="color:#d50032;">Open Queue &rarr;</span>
+                    <p class="card-title">IT Manager Approval <span class="badge rounded-pill @(Model.PendingITManager > 0 ? "bg-danger" : "bg-secondary")">@Model.PendingITManager</span></p>
+                    <p class="card-desc">IT Managers sign after the IT review, before the Comptroller.</p>
+                    <span class="card-action" style="color:#5b3fa6;">Open Queue &rarr;</span>
                 </div>
             </a>
         }

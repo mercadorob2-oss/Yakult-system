@@ -1,0 +1,94 @@
+@model MailSendingViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Mail Sending";
+    ViewData["UseCustomPageHeading"] = true;
+    var paused = Model.TableReady && Model.Paused;
+    var stateClass = !Model.TableReady ? "mail-card--idle" : paused ? "mail-card--paused" : "";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-mail-sending.css" asp-append-version="true" />
+}
+
+<div class="mail-sending-page">
+    <header>
+        <span class="mail-eyebrow">System</span>
+        <h1>Mail Sending</h1>
+        <p class="mail-lede">Pause or resume every email this portal sends. Developer accounts only.</p>
+    </header>
+
+    @if (TempData["MailSendingStatus"] is string status)
+    {
+        <div class="mail-toast mail-toast--ok" role="status">@status</div>
+    }
+    @if (TempData["MailSendingError"] is string error)
+    {
+        <div class="mail-toast mail-toast--error" role="alert">@error</div>
+    }
+
+    <section class="mail-card @stateClass" aria-labelledby="mailStateTitle">
+        <div class="mail-status">
+            <div class="mail-status__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <path d="m3 7 9 6 9-6" />
+                </svg>
+            </div>
+
+            <div>
+                @if (!Model.TableReady)
+                {
+                    <span class="mail-pill">Not set up</span>
+                    <h2 id="mailStateTitle">The pause switch is not installed</h2>
+                    <p>Run <code>Migration_MailSendingPause_CreateTable.sql</code> on this portal's database. Mail keeps sending as before until then.</p>
+                }
+                else if (paused)
+                {
+                    <span class="mail-pill">Paused</span>
+                    <h2 id="mailStateTitle">Mail sending is paused</h2>
+                    <p>No emails leave this portal until you resume.</p>
+                }
+                else
+                {
+                    <span class="mail-pill">On</span>
+                    <h2 id="mailStateTitle">Mail sending is on</h2>
+                    <p>Emails are sent as requests and tickets come in.</p>
+                }
+            </div>
+
+            @if (Model.TableReady)
+            {
+                <div class="mail-status__action">
+                    @if (paused)
+                    {
+                        <form asp-action="SetMailPaused" method="post">
+                            <input type="hidden" name="paused" value="false" />
+                            <button type="submit" class="mail-button mail-button--resume">Resume sending</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-action="SetMailPaused" method="post" onsubmit="return confirm('Pause all mail sending from the Systems Portal?');">
+                            <input type="hidden" name="paused" value="true" />
+                            <button type="submit" class="mail-button mail-button--pause">Pause sending</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="mail-card" aria-labelledby="mailScopeTitle">
+        <h3 id="mailScopeTitle" class="mail-section-title">What the switch stops</h3>
+        <ul class="mail-list">
+            <li>Asset request emails to supervisors and managers</li>
+            <li>Help IT ticket notifications</li>
+            <li>Request form emails to IT</li>
+        </ul>
+        <p class="mail-note">
+            This switch is stored in the database this portal is connected to. The Request Portal has its own switch on its SMTP server page.
+            Both follow one switch only when they use the same database.
+        </p>
+    </section>
+</div>

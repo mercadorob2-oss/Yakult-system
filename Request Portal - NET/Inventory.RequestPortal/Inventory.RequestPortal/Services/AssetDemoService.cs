@@ -171,36 +171,32 @@ namespace Inventory.RequestPortal.Services
                 "The label printer no longer feeds paper.", 1,
                 Replace("Zebra ZD220 label printer", "ZD220-3321", "ZD220", "Replacement label printer")));
 
-            // IT review queue
-            list.Add(Req(-1, "New", AssetRequestStatus.PendingIT, "Maria Santos", "Accounting Staff", Finance,
+            // Manager approval queue (after the Supervisor, before IT, so IT has not chosen an item or a cost yet)
+            list.Add(Req(-1, "New", AssetRequestStatus.PendingManager, "Maria Santos", "Accounting Staff", Finance,
                 "A new hire starts next month and has no workstation.", 0,
                 NewItem("Desktop computer for a new accounting staff member", 1, model: "Any current model")));
-            list.Add(Req(-2, "Replacement", AssetRequestStatus.PendingIT, "Juan Dela Cruz", "Sales Executive", Sales,
+            list.Add(Req(-2, "Replacement", AssetRequestStatus.PendingManager, "Juan Dela Cruz", "Sales Executive", Sales,
                 "The screen is cracked and the laptop no longer turns on.", 1,
                 Replace("Lenovo ThinkPad E14 Gen7 (Laptop)", "SPF5TKH66", "21SX", "Replacement laptop")));
-            list.Add(Req(-3, "New", AssetRequestStatus.PendingIT, "Ana Reyes", "Supervisor", Hr,
+            list.Add(Req(-3, "New", AssetRequestStatus.PendingManager, "Ana Reyes", "Supervisor", Hr,
                 "Two interviewers need headsets and a webcam for online interviews. (Requested by a Supervisor, so the Supervisor step was skipped.)", 2,
                 NewItem("USB headset", 2, "Peripherals"), NewItem("Full HD webcam", 1, "Peripherals")));
+            foreach (var pendingManager in list.Where(x => x.Status == AssetRequestStatus.PendingManager))
+                pendingManager.Approvals.Add(Step(AssetStep.Manager, "Manager", "Pending", null, null, 0));
 
-            // Manager approval queue
-            list.Add(Req(-4, "Replacement", AssetRequestStatus.PendingManager, "Pedro Garcia", "Warehouse Clerk", Warehouse,
+            // IT review queue (the Supervisor and the Manager have signed; IT assesses, chooses the item and signs)
+            list.Add(Req(-4, "Replacement", AssetRequestStatus.PendingIT, "Pedro Garcia", "Warehouse Clerk", Warehouse,
                 "The battery no longer holds a charge and the unit beeps constantly. The switch next to it lost a port.", 3,
-                Decided(Replace("BACKUP UPS APC 650", "5B1837T42805", "BK650M2-CH", "Replacement UPS"), "APC Back-UPS 650VA", "BX650LI-MS", 1, 3850m),
-                Decided(Replace("Cisco SG110 switch", "FOC2145A0BC", "SG110-16", "Replacement switch"), "Cisco SG110-16 switch", "SG110-16", 1, 7200m)));
-            // Two assets, so two assessments: each asset is assessed on its own.
-            list[^1].Assessments.Add(Assessment("Damaged", "Battery is swollen and cannot be replaced economically. Replacement is recommended.", "REPLACE", list[^1].Items[0].AssetRequestItemId));
-            list[^1].Assessments.Add(Assessment("Poor", "Port 4 is dead and the fan is noisy. A cheaper repair is not available for this model.", "REPLACE", list[^1].Items[1].AssetRequestItemId));
-            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Pending", null, null, 0));
-            list.Add(Req(-5, "New", AssetRequestStatus.PendingManager, "Liza Mendoza", "Sales Coordinator", Sales,
+                Replace("BACKUP UPS APC 650", "5B1837T42805", "BK650M2-CH", "Replacement UPS"),
+                Replace("Cisco SG110 switch", "FOC2145A0BC", "SG110-16", "Replacement switch")));
+            list.Add(Req(-5, "New", AssetRequestStatus.PendingIT, "Liza Mendoza", "Sales Coordinator", Sales,
                 "Field team needs a tablet for order taking.", 4,
-                Decided(NewItem("Tablet for order taking", 1, "Mobile Devices"), "Samsung Galaxy Tab A9", "SM-X110", 1, 11990m)));
-            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Pending", null, null, 0));
+                NewItem("Tablet for order taking", 1, "Mobile Devices")));
 
-            // Comptroller approval queue
+            // Comptroller approval queue (everyone before has signed, IT's choice and cost are known)
             list.Add(Req(-6, "New", AssetRequestStatus.PendingComptroller, "Carlo Bautista", "Finance Analyst", Finance,
                 "Needed for the branch training sessions.", 5,
                 Decided(NewItem("Wireless presenter", 2, "Peripherals"), "Logitech R500 presenter", "R500", 2, 2400m)));
-            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 3));
             list[^1].Approvals.Add(Step(AssetStep.Comptroller, "Comptroller", "Pending", null, null, 0));
             list.Add(Req(-7, "Replacement", AssetRequestStatus.PendingComptroller, "Demo Manager (requester)", "Manager", Hr,
                 "Requested by a Manager, so the Manager step was skipped.", 6,
@@ -217,9 +213,10 @@ namespace Inventory.RequestPortal.Services
             list[^1].Assessments.Add(Assessment("Poor", "Roller and fuser are worn. Repair cost is close to a new unit.", "REPLACE", list[^1].Items[0].AssetRequestItemId));
             list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo IT Manager", "Signed as a Manager of the IT department, which can approve any request.", 10));
             list[^1].Approvals.Add(Step(AssetStep.Comptroller, "Comptroller", "Approved", "Demo Comptroller", "Final approval.", 8));
+            // Rejected by the Manager, so IT never reviewed it and chose nothing.
             list.Add(Req(-9, "New", AssetRequestStatus.Rejected, "Mark Tan", "Sales Executive", Sales,
                 "To make reconciliation work faster.", 15,
-                Decided(NewItem("Second monitor for every desk", 6, "Computer Equipment"), "Dell 24 inch monitor", "P2425H", 6, 52000m)));
+                NewItem("Second monitor for every desk", 6, "Computer Equipment")));
             list[^1].CompletedDate = DateTime.Now.AddDays(-12);
             list[^1].RejectionReason = "Not in this quarter's budget. Please resubmit next quarter.";
             list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Rejected", "Demo Manager", "Not in this quarter's budget. Please resubmit next quarter.", 12));
@@ -228,23 +225,28 @@ namespace Inventory.RequestPortal.Services
                 Replace("Logitech K120 Keyboard", "2124LZ0A", "K120", "Replacement keyboard")));
             list[^1].CompletedDate = DateTime.Now.AddDays(-19);
 
-            // Every request that got past IT carries the IT e-signature as step 0 of its trail.
-            // Every request that got past IT carries the IT e-signature (step 2 of the trail).
-            foreach (var r in list.Where(x => x.Status is AssetRequestStatus.PendingManager or AssetRequestStatus.PendingComptroller
-                                           or AssetRequestStatus.Approved or AssetRequestStatus.Rejected))
+            // The trail of every request that got past a step carries that step's signature. The requests whose requester holds
+            // an approver position skip a step: -3 (a Supervisor) has no Supervisor step, -7 (a Manager) has no Manager step.
+            var skippedSupervisor = new HashSet<int> { -3 };
+            var skippedManager = new HashSet<int> { -7 };
+            foreach (var r in list)
             {
-                r.Approvals.Insert(0, Step(AssetStep.IT, "IT", "Approved", "IT Supervisor (demo)", null, Math.Max(1, (int)(DateTime.Now - r.CreatedDate).TotalDays - 1)));
+                int days = Math.Max(1, (int)(DateTime.Now - r.CreatedDate).TotalDays);
+                bool pastSupervisor = r.Status is AssetRequestStatus.PendingManager or AssetRequestStatus.PendingIT
+                                      or AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved or AssetRequestStatus.Rejected;
+                bool pastManager = r.Status is AssetRequestStatus.PendingIT or AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved;
+                bool pastIt = r.Status is AssetRequestStatus.PendingComptroller or AssetRequestStatus.Approved;
+
+                if (pastSupervisor && !skippedSupervisor.Contains(r.AssetRequestId) && !r.Approvals.Any(a => a.ApprovalRole == "Supervisor"))
+                    r.Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", days));
+                if (pastManager && !skippedManager.Contains(r.AssetRequestId) && !r.Approvals.Any(a => a.ApprovalRole == "Manager"))
+                    r.Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", Math.Max(1, days - 1)));
+                if (pastIt && !r.Approvals.Any(a => a.ApprovalRole == "IT"))
+                    r.Approvals.Add(Step(AssetStep.IT, "IT", "Approved", "IT Supervisor (demo)", null, Math.Max(1, days - 2)));
             }
 
-            // The department Supervisor signed first (step 1), unless the requester is an approver (-3, -7) and the step was skipped.
-            var skippedSupervisor = new HashSet<int> { -3, -7 };
-            foreach (var r in list.Where(x => !skippedSupervisor.Contains(x.AssetRequestId)
-                                           && x.Status is AssetRequestStatus.PendingIT or AssetRequestStatus.PendingManager or AssetRequestStatus.PendingComptroller
-                                              or AssetRequestStatus.Approved or AssetRequestStatus.Rejected))
-            {
-                r.Approvals.Insert(0, Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", Math.Max(1, (int)(DateTime.Now - r.CreatedDate).TotalDays)));
-            }
-            // Ended early: -13 was rejected by the department Supervisor (step 1), -14 by IT (step 2). Neither went further.
+            // Ended early: -13 was rejected by the department Supervisor (step 1), -14 by IT (step 3) after the Supervisor and the
+            // Manager had signed. Neither went further.
             list.Add(Req(-13, "New", AssetRequestStatus.Rejected, "Karen Uy", "Sales Executive", Sales,
                 "To demonstrate the new product at events.", 14,
                 NewItem("Gaming laptops for the sales team", 3, "Computer Equipment")));
@@ -258,7 +260,9 @@ namespace Inventory.RequestPortal.Services
             list[^1].CompletedDate = DateTime.Now.AddDays(-15);
             list[^1].RejectionReason = "IT checked the keyboard. It works after cleaning, so no replacement is needed.";
             list[^1].Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", 16));
+            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 15));
 
+            foreach (var r in list) r.Approvals.Sort((a, b) => a.StepOrder.CompareTo(b.StepOrder));
             return list;
         }
     }

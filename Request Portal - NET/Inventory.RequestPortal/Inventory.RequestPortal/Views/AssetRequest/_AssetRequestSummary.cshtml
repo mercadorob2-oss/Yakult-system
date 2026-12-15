@@ -51,10 +51,31 @@
                     <div>@Model.CompletedDate.Value.ToLocalTime().ToString("MMMM d, yyyy h:mm tt")</div>
                 </div>
             }
+            @if (!string.IsNullOrWhiteSpace(Model.PurchaseRequestNo))
+            {
+                <div class="col-md-6">
+                    <div class="text-muted small">Purchase request (PR)</div>
+                    <div class="fw-bold">@Model.PurchaseRequestNo</div>
+                </div>
+            }
             <div class="col-12">
                 <div class="text-muted small">Justification</div>
                 <div style="white-space:pre-wrap;">@Model.Justification</div>
             </div>
+              @if (!string.IsNullOrWhiteSpace(Model.AssessmentNote))
+              {
+                  <div class="col-12">
+                      <div class="text-muted small">Problem described for the IT assessment</div>
+                      <div style="white-space:pre-wrap;">@Model.AssessmentNote</div>
+                  </div>
+              }
+              @if (!string.IsNullOrWhiteSpace(Model.ITRecommendation))
+              {
+                  <div class="col-12">
+                      <div class="text-muted small">IT recommendation (given verbally to the requester)</div>
+                      <div style="white-space:pre-wrap;">@Model.ITRecommendation</div>
+                  </div>
+              }
             @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
             {
                 <div class="col-12">

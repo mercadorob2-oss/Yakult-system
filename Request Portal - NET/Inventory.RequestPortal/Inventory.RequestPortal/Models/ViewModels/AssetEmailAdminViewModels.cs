@@ -108,6 +108,10 @@ namespace Inventory.RequestPortal.Models.ViewModels
     {
         /// <summary>False until Migration_AssetEmailSmtp_CreateTable.sql has run.</summary>
         public bool TableReady { get; set; }
+        /// <summary>True when the mail pause switch table exists (Migration_MailSendingPause_CreateTable.sql).</summary>
+        public bool PauseTableReady { get; set; }
+        /// <summary>True while the SMTP page has paused all outgoing mail from the Request Portal.</summary>
+        public bool MailPaused { get; set; }
         public AssetEmailSmtpForm Form { get; set; } = new();
         public AssetEmailSmtpRow? Saved { get; set; }
         /// <summary>What the portal uses right now.</summary>

@@ -233,9 +233,12 @@ namespace Inventory.RequestPortal.Controllers
         private static readonly Dictionary<string, (string Audience, string Trigger)> Descriptions = new()
         {
             [AssetNotificationType.PendingSupervisor]  = ("The department Supervisors", "A request is submitted"),
-            [AssetNotificationType.PendingIT]          = ("IT Supervisors", "The department Supervisor signs"),
-            [AssetNotificationType.PendingManager]     = ("The department Manager", "IT signs the request"),
-            [AssetNotificationType.PendingComptroller] = ("The Comptroller", "The Manager signs"),
+            [AssetNotificationType.PendingManager]     = ("The department Manager", "The department Supervisor signs"),
+            [AssetNotificationType.PendingIT]          = ("IT Supervisors", "The Manager signs"),
+            [AssetNotificationType.PendingITManager]   = ("IT Managers", "IT signs the request"),
+            [AssetNotificationType.PendingITSecretary] = ("The IT Secretary", "The Manager signs"),
+            [AssetNotificationType.PendingMaterials]   = ("Materials Section approvers", "The Comptroller signs"),
+            [AssetNotificationType.PendingComptroller] = ("The Comptroller", "The IT Manager signs"),
             [AssetNotificationType.FulfillReady]       = ("IT staff", "The Comptroller gives final approval"),
             [AssetNotificationType.Rejected]           = ("The requester", "Any approver rejects the request")
         };
@@ -309,6 +312,8 @@ namespace Inventory.RequestPortal.Controllers
             var vm = new AssetEmailSmtpViewModel
             {
                 TableReady = await _repo.IsSmtpTableReadyAsync(),
+                PauseTableReady = await _repo.IsMailPauseTableReadyAsync(),
+                MailPaused = await _repo.IsMailPausedAsync(),
                 Saved = saved,
                 Effective = effective,
                 Config = config,
@@ -391,6 +396,26 @@ namespace Inventory.RequestPortal.Controllers
 
             await _repo.ClearSmtpAsync();
             TempData["SuccessMessage"] = "The saved settings were removed. The portal uses the settings in its configuration file again.";
+            return RedirectToAction(nameof(Smtp));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetMailPaused(bool paused)
+        {
+            var denied = GuardDeveloper(out var user);
+            if (denied != null) return denied;
+
+            if (!await _repo.IsMailPauseTableReadyAsync())
+            {
+                TempData["ErrorMessage"] = "Run Migration_MailSendingPause_CreateTable.sql first. The pause switch is stored in the database.";
+                return RedirectToAction(nameof(Smtp));
+            }
+
+            await _repo.SetMailPausedAsync(paused, user!.UserId);
+            TempData["SuccessMessage"] = paused
+                ? "Mail sending is PAUSED. The Request Portal sends no email (asset emails and cartridge notifications) until you resume it."
+                : "Mail sending is ON again. The Request Portal sends email as before.";
             return RedirectToAction(nameof(Smtp));
         }
 

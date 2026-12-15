@@ -3,25 +3,33 @@ namespace Inventory.RequestPortal.Models.ViewModels
     /// <summary>Status values stored in dbo.AssetRequest.Status.</summary>
     public static class AssetRequestStatus
     {
+        public const string PendingAssessment = "PendingAssessment";
         public const string PendingSupervisor  = "PendingSupervisor";
         public const string PendingIT          = "PendingIT";
         public const string PendingManager     = "PendingManager";
+        public const string PendingITManager   = "PendingITManager";
         public const string PendingComptroller = "PendingComptroller";
+        public const string PendingITSecretary = "PendingITSecretary";
+        public const string PendingMaterials   = "PendingMaterials";
         public const string Approved           = "Approved";
         public const string Rejected           = "Rejected";
         public const string Cancelled          = "Cancelled";
 
         public static readonly string[] All =
         {
-            PendingSupervisor, PendingIT, PendingManager, PendingComptroller, Approved, Rejected, Cancelled
+            PendingAssessment, PendingSupervisor, PendingIT, PendingManager, PendingITSecretary, PendingITManager, PendingComptroller, PendingMaterials, Approved, Rejected, Cancelled
         };
 
         public static string Display(string? status) => status switch
         {
+            PendingAssessment  => "Waiting for IT assessment",
             PendingSupervisor  => "Pending Supervisor approval",
             PendingIT          => "Pending IT review",
             PendingManager     => "Pending Manager approval",
+            PendingITManager   => "Pending IT Manager approval",
             PendingComptroller => "Pending Comptroller approval",
+            PendingITSecretary => "Pending IT Secretary decision",
+            PendingMaterials   => "Pending Materials (purchase request)",
             Approved           => "Approved",
             Rejected           => "Rejected",
             Cancelled          => "Cancelled",
@@ -33,7 +41,7 @@ namespace Inventory.RequestPortal.Models.ViewModels
             Approved                                   => "bg-success",
             Rejected                                   => "bg-danger",
             Cancelled                                  => "bg-secondary",
-            PendingSupervisor or PendingIT or PendingManager or PendingComptroller => "bg-warning text-dark",
+            PendingAssessment or PendingSupervisor or PendingIT or PendingManager or PendingITSecretary or PendingITManager or PendingComptroller or PendingMaterials => "bg-warning text-dark",
             _                                          => "bg-secondary"
         };
     }
@@ -46,6 +54,12 @@ namespace Inventory.RequestPortal.Models.ViewModels
         public const string ITStaff     = "itstaff";
         public const string IT          = "it";
         public const string Manager     = "manager";
+        /// <summary>The IT department Manager. Signs once IT has reviewed the request, before the Comptroller.</summary>
+        public const string ITManager   = "itmanager";
+        /// <summary>The IT department Secretary. Decides the item before the IT review.</summary>
+        public const string ITSecretary = "itsecretary";
+        /// <summary>Materials Section approver. Enters the purchase request number and signs last.</summary>
+        public const string Materials   = "materials";
         public const string Comptroller = "comptroller";
 
         public static string Display(string role) => role switch
@@ -53,6 +67,9 @@ namespace Inventory.RequestPortal.Models.ViewModels
             Supervisor  => "Supervisor Approval",
             IT          => "IT Review",
             Manager     => "Manager Approval",
+            ITManager   => "IT Manager Approval",
+            ITSecretary => "IT Secretary Decision",
+            Materials   => "Materials Approval",
             Comptroller => "Comptroller Approval",
             _           => role
         };
@@ -63,6 +80,9 @@ namespace Inventory.RequestPortal.Models.ViewModels
             Supervisor  => AssetRequestStatus.PendingSupervisor,
             IT          => AssetRequestStatus.PendingIT,
             Manager     => AssetRequestStatus.PendingManager,
+            ITManager   => AssetRequestStatus.PendingITManager,
+            ITSecretary => AssetRequestStatus.PendingITSecretary,
+            Materials   => AssetRequestStatus.PendingMaterials,
             Comptroller => AssetRequestStatus.PendingComptroller,
             _           => null
         };
@@ -70,21 +90,30 @@ namespace Inventory.RequestPortal.Models.ViewModels
 
     /// <summary>
     /// Order of the approval trail rows in dbo.AssetRequestApproval:
-    /// 1 = department Supervisor, 2 = IT review, 3 = Manager, 4 = Comptroller. A step that was skipped has no row.
+    /// 1 = department Supervisor, 2 = Manager, 3 = IT review, 4 = IT Manager, 5 = Comptroller.
+    /// A step that was skipped has no row. Rows are always looked up by role, never by number, because requests
+    /// filed before a step moved keep their old numbers (Migration_AssetRequest_ManagerBeforeIT.sql,
+    /// Migration_AssetRequest_ITManagerStep.sql renumber them).
     /// </summary>
     public static class AssetStep
     {
         public const int Supervisor  = 1;
-        public const int IT          = 2;
-        public const int Manager     = 3;
-        public const int Comptroller = 4;
+        public const int Manager     = 2;
+        public const int ITSecretary = 3;
+        public const int IT          = 4;
+        public const int ITManager   = 5;
+        public const int Comptroller = 6;
+        public const int Materials   = 7;
 
         public static int Order(string approvalRole) => approvalRole switch
         {
             "Supervisor"  => Supervisor,
             "IT"          => IT,
             "Manager"     => Manager,
+            "ITSecretary" => ITSecretary,
+            "ITManager"   => ITManager,
             "Comptroller" => Comptroller,
+            "Materials"   => Materials,
             _             => 0
         };
 
@@ -94,6 +123,9 @@ namespace Inventory.RequestPortal.Models.ViewModels
             AssetRole.Supervisor  => "Supervisor",
             AssetRole.IT          => "IT",
             AssetRole.Manager     => "Manager",
+            AssetRole.ITManager   => "ITManager",
+            AssetRole.ITSecretary => "ITSecretary",
+            AssetRole.Materials   => "Materials",
             AssetRole.Comptroller => "Comptroller",
             _                     => string.Empty
         };
@@ -103,10 +135,14 @@ namespace Inventory.RequestPortal.Models.ViewModels
             "Supervisor"  => "Supervisor approval",
             "IT"          => "IT review",
             "Manager"     => "Manager approval",
+            "ITManager"   => "IT Manager approval",
+            "ITSecretary" => "IT Secretary decision",
+            "Materials"   => "Materials (purchase request)",
             "Comptroller" => "Comptroller approval",
             _             => approvalRole ?? string.Empty
         };
     }
+
 
     /// <summary>Which asset-request roles the signed-in user holds. Cached in session.</summary>
     public class AssetAccessInfo
@@ -119,6 +155,10 @@ namespace Inventory.RequestPortal.Models.ViewModels
         public bool IsManager { get; set; }
         /// <summary>A Manager who works in the IT department: may also approve the Manager step for any request.</summary>
         public bool IsITManager { get; set; }
+        /// <summary>IT department Secretary (position Secretary). Decides the item before the IT review.</summary>
+        public bool IsITSecretary { get; set; }
+        /// <summary>Materials Section employee with an approver title. Enters the purchase request number.</summary>
+        public bool IsMaterials { get; set; }
         /// <summary>Works in the IT department (any position): may see every request.</summary>
         public bool IsITStaff { get; set; }
         public bool IsComptroller { get; set; }
@@ -136,13 +176,16 @@ namespace Inventory.RequestPortal.Models.ViewModels
         /// <summary>IT department staff (and developers) work in Asset Management: receive, issue and take back assets.</summary>
         public bool CanManageAssets => IsITStaff || IsDeveloper;
 
-        public bool HasAnyRole => IsSupervisor || IsIT || IsManager || IsComptroller || IsDeveloper;
+        public bool HasAnyRole => IsSupervisor || IsIT || IsManager || IsITSecretary || IsITManager || IsMaterials || IsComptroller || IsDeveloper;
 
         public bool CanUse(string role) => role switch
         {
             AssetRole.Supervisor  => IsSupervisor || IsDeveloper,
             AssetRole.IT          => IsIT || IsDeveloper,
             AssetRole.Manager     => IsManager || IsDeveloper,
+            AssetRole.ITManager   => IsITManager || IsDeveloper,
+            AssetRole.ITSecretary => IsITSecretary || IsDeveloper,
+            AssetRole.Materials   => IsMaterials || IsDeveloper,
             AssetRole.Comptroller => IsComptroller || IsDeveloper,
             _                     => false
         };
@@ -236,6 +279,15 @@ namespace Inventory.RequestPortal.Models.ViewModels
         public string Status { get; set; } = string.Empty;
         public string Justification { get; set; } = string.Empty;
         public string? RejectionReason { get; set; }
+
+        /// <summary>The requester's short problem description, sent with the IT assessment email.</summary>
+        public string? AssessmentNote { get; set; }
+
+        /// <summary>The IT recommendation the requester entered when completing the request.</summary>
+        public string? ITRecommendation { get; set; }
+
+        /// <summary>Purchase request number that Materials recorded for the whole request. Null until Materials signs.</summary>
+        public string? PurchaseRequestNo { get; set; }
         public string? SubmittedByName { get; set; }
         public DateTime CreatedDate { get; set; }
         public DateTime? CompletedDate { get; set; }
@@ -282,6 +334,9 @@ namespace Inventory.RequestPortal.Models.ViewModels
         public int PendingSupervisor { get; set; }
         public int PendingIT { get; set; }
         public int PendingManager { get; set; }
+        public int PendingITManager { get; set; }
+        public int PendingITSecretary { get; set; }
+        public int PendingMaterials { get; set; }
         public int PendingComptroller { get; set; }
     }
 
@@ -363,6 +418,8 @@ namespace Inventory.RequestPortal.Models.ViewModels
     public class AssetItDecisionInput
     {
         public int AssetRequestId { get; set; }
+        /// <summary>"it" for the IT Supervisor review, "itsecretary" for the IT Secretary's item decision.</summary>
+        public string? Role { get; set; }
 
         // Replacement assessment (ignored for New Item requests).
         public int? ConditionId { get; set; }
@@ -382,6 +439,8 @@ namespace Inventory.RequestPortal.Models.ViewModels
     {
         public int AssetRequestId { get; set; }
         public string Role { get; set; } = string.Empty;
+        /// <summary>The purchase request number. Required at the Materials step only, one per request.</summary>
+        public string? PurchaseRequestNo { get; set; }
         public string? SignatureData { get; set; }
         public string? SignatureSource { get; set; }
         public string? SignatureFileName { get; set; }

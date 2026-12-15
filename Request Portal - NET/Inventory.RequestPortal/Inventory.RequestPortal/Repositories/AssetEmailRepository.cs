@@ -79,6 +79,11 @@ namespace Inventory.RequestPortal.Repositories
         Task<AssetEmailPortalHealth> GetPortalHealthAsync(string portal, int days);
         /// <summary>True once Migration_AssetEmailSmtp_CreateTable.sql has run.</summary>
         Task<bool> IsSmtpTableReadyAsync();
+        /// <summary>True once Migration_MailSendingPause_CreateTable.sql has run.</summary>
+        Task<bool> IsMailPauseTableReadyAsync();
+        /// <summary>True when the SMTP page has paused all outgoing mail. Fails closed: a database error counts as paused.</summary>
+        Task<bool> IsMailPausedAsync();
+        Task SetMailPausedAsync(bool paused, int userId);
         /// <summary>The settings saved on the SMTP settings page, or null when none are saved or the table is missing.</summary>
         Task<AssetEmailSmtpRow?> GetSmtpAsync();
         Task SaveSmtpAsync(AssetEmailSmtpRow row, int userId);
@@ -160,6 +165,52 @@ namespace Inventory.RequestPortal.Repositories
 
         private static bool _smtpReady;
         private static DateTime _smtpReadyCheckedAt = DateTime.MinValue;
+
+        public async Task<bool> IsMailPauseTableReadyAsync()
+        {
+            using var con = NewConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID('dbo.MailSendingPause', 'U') IS NOT NULL THEN 1 ELSE 0 END", con);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 1;
+        }
+
+        public async Task<bool> IsMailPausedAsync()
+        {
+            // Not cached: a paused state must take effect on the next email, and a freshly run migration must be seen at once.
+            try
+            {
+                using var con = NewConnection();
+                await con.OpenAsync();
+                using var cmd = new SqlCommand(@"
+                    IF OBJECT_ID('dbo.MailSendingPause', 'U') IS NULL
+                        SELECT CAST(0 AS BIT)
+                    ELSE
+                        SELECT TOP 1 IsPaused FROM dbo.MailSendingPause WHERE PauseId = 1", con);
+                var result = await cmd.ExecuteScalarAsync();
+                return result is bool paused && paused;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not read the mail pause switch. Mail is held until it can be read.");
+                return true;
+            }
+        }
+
+        public async Task SetMailPausedAsync(bool paused, int userId)
+        {
+            using var con = NewConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand(@"
+                MERGE dbo.MailSendingPause AS t
+                USING (SELECT 1 AS PauseId) AS s ON t.PauseId = s.PauseId
+                WHEN MATCHED THEN
+                    UPDATE SET IsPaused = @Paused, UpdatedAt = SYSUTCDATETIME(), UpdatedByUserId = @UserId
+                WHEN NOT MATCHED THEN
+                    INSERT (PauseId, IsPaused, UpdatedByUserId) VALUES (1, @Paused, @UserId);", con);
+            cmd.Parameters.AddWithValue("@Paused", paused);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            await cmd.ExecuteNonQueryAsync();
+        }
 
         public async Task<bool> IsSmtpTableReadyAsync()
         {
