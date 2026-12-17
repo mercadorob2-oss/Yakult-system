@@ -19,7 +19,7 @@ namespace Inventory.RequestPortal.Services
         List<AssetRequestViewModel> All();
         AssetRequestViewModel? Get(int id);
         List<AssetRequestViewModel> Queue(string role);
-        (int Supervisor, int IT, int Manager, int Comptroller) PendingCounts();
+        (int Supervisor, int IT, int Manager, int Comptroller, int ITManager, int ITSecretary, int Materials) PendingCounts();
         (List<AssetRequestViewModel> Items, int Total) History(string? search, string? status, int page, int pageSize);
     }
 
@@ -57,13 +57,16 @@ namespace Inventory.RequestPortal.Services
             return All().Where(r => r.Status == status).OrderBy(r => r.CreatedDate).ToList();
         }
 
-        public (int Supervisor, int IT, int Manager, int Comptroller) PendingCounts()
+        public (int Supervisor, int IT, int Manager, int Comptroller, int ITManager, int ITSecretary, int Materials) PendingCounts()
         {
             var all = All();
             return (all.Count(r => r.Status == AssetRequestStatus.PendingSupervisor),
                     all.Count(r => r.Status == AssetRequestStatus.PendingIT),
                     all.Count(r => r.Status == AssetRequestStatus.PendingManager),
-                    all.Count(r => r.Status == AssetRequestStatus.PendingComptroller));
+                    all.Count(r => r.Status == AssetRequestStatus.PendingComptroller),
+                    all.Count(r => r.Status == AssetRequestStatus.PendingITManager),
+                    all.Count(r => r.Status == AssetRequestStatus.PendingITSecretary),
+                    all.Count(r => r.Status == AssetRequestStatus.PendingMaterials));
         }
 
         public (List<AssetRequestViewModel> Items, int Total) History(string? search, string? status, int page, int pageSize)
@@ -131,10 +134,10 @@ namespace Inventory.RequestPortal.Services
             RequestedDescription = description, RequestedQuantity = 1
         };
 
-        private static AssetRequestItemViewModel Decided(AssetRequestItemViewModel i, string description, string? model, int qty, decimal amount)
+        private static AssetRequestItemViewModel Decided(AssetRequestItemViewModel i, string description, string? model, int qty, decimal amount, string decidedBy = "IT Supervisor (demo)")
         {
             i.DecidedDescription = description; i.DecidedModel = model; i.DecidedQuantity = qty; i.DecidedAmount = amount;
-            i.DecidedByName = "IT Supervisor (demo)"; i.DecidedAt = DateTime.Now.AddDays(-1);
+            i.DecidedByName = decidedBy; i.DecidedAt = DateTime.Now.AddDays(-1);
             return i;
         }
 
@@ -155,7 +158,7 @@ namespace Inventory.RequestPortal.Services
             HasSignature = decision == "Approved",
             StepOrder = order, ApprovalRole = role, Decision = decision, ApproverName = approver, Remarks = remarks,
             DecidedAt = decision == "Pending" ? null : DateTime.Now.AddDays(-daysAgo),
-            SignerPosition = approver == null ? null : role switch { "Comptroller" => "Comptroller", "IT" => "IT Supervisor", "Supervisor" => "Supervisor", _ => "Manager" },
+            SignerPosition = approver == null ? null : role switch { "Comptroller" => "Comptroller", "IT" => "IT Supervisor", "Supervisor" => "Supervisor", "ITSecretary" => "IT Secretary", "ITManager" => "IT Manager", "Materials" => "Materials", _ => "Manager" },
             SignerCompany = approver == null ? null : "YPI", SignerBranch = approver == null ? null : "HEAD OFFICE"
         };
 
@@ -262,6 +265,60 @@ namespace Inventory.RequestPortal.Services
             list[^1].Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", 16));
             list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 15));
 
+            // Samples for the IT Secretary decision and the Materials approval. Each sample carries the signatures of the steps before it,
+            // in chain order: Supervisor, Manager, IT Secretary, IT review, IT Manager, Comptroller, Materials.
+
+            // -15: waiting for the IT Secretary to decide the item (New).
+            list.Add(Req(-15, "New", AssetRequestStatus.PendingITSecretary, "Ruby Ramos", "Sales Coordinator", Sales,
+                "A new sales coordinator starts Monday and needs a laptop.", 2,
+                NewItem("Laptop for a new sales coordinator", 1, "Computer Equipment", model: "Any current business model")));
+            list[^1].Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", 2));
+            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 1));
+            list[^1].Approvals.Add(Step(AssetStep.ITSecretary, "ITSecretary", "Pending", null, null, 0));
+
+            // -16: a Replacement waiting for the IT Secretary to decide which asset is replaced and what is bought instead.
+            list.Add(Req(-16, "Replacement", AssetRequestStatus.PendingITSecretary, "Mario Dizon", "Warehouse Clerk", Warehouse,
+                "The desktop restarts by itself every hour and loses work.", 3,
+                Replace("Dell OptiPlex 3080", "DX7Q1P3", "3080", "Replacement desktop")));
+            list[^1].Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", 3));
+            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 2));
+            list[^1].Approvals.Add(Step(AssetStep.ITSecretary, "ITSecretary", "Pending", null, null, 0));
+
+            // -17: the IT Secretary has decided the item and signed. The IT review is next.
+            list.Add(Req(-17, "New", AssetRequestStatus.PendingIT, "Jun Santos", "Finance Analyst", Finance,
+                "Needs a laptop for the month-end closing work.", 4,
+                Decided(NewItem("Laptop for month-end closing", 1, "Computer Equipment"), "Dell Latitude 5450", "5450", 1, 56500m, decidedBy: "IT Secretary (demo)")));
+            list[^1].Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", 4));
+            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 3));
+            list[^1].Approvals.Add(Step(AssetStep.ITSecretary, "ITSecretary", "Approved", "Demo IT Secretary", "Chose the Dell Latitude 5450 as the standard laptop for finance.", 2));
+
+            // -18: IT review, IT Manager and Comptroller have signed. The request waits for Materials to record the PR.
+            list.Add(Req(-18, "New", AssetRequestStatus.PendingMaterials, "Nina Flores", "Sales Executive", Sales,
+                "Presenters for the regional sales meeting.", 6,
+                Decided(NewItem("Wireless presenter", 4, "Peripherals"), "Logitech R500 presenter", "R500", 4, 4800m)));
+            list[^1].Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", 6));
+            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 5));
+            list[^1].Approvals.Add(Step(AssetStep.ITSecretary, "ITSecretary", "Approved", "Demo IT Secretary", "Chose the Logitech R500 presenter.", 5));
+            list[^1].Approvals.Add(Step(AssetStep.IT, "IT", "Approved", "IT Supervisor (demo)", "Confirmed the item and the cost.", 4));
+            list[^1].Approvals.Add(Step(AssetStep.ITManager, "ITManager", "Approved", "Demo IT Manager", "Approved for IT.", 3));
+            list[^1].Approvals.Add(Step(AssetStep.Comptroller, "Comptroller", "Approved", "Demo Comptroller", "Within the branch budget.", 2));
+            list[^1].Approvals.Add(Step(AssetStep.Materials, "Materials", "Pending", null, null, 0));
+
+            // -19: finished. Materials recorded one PR number for the whole request.
+            list.Add(Req(-19, "New", AssetRequestStatus.Approved, "Ramon Cruz", "Sales Coordinator", Sales,
+                "A projector for the branch training room.", 9,
+                Decided(NewItem("Projector for the training room", 1, "Peripherals"), "Epson EB-X51 projector", "EB-X51", 1, 38500m)));
+            list[^1].PurchaseRequestNo = "PR-DEMO-0001";
+            list[^1].CompletedDate = DateTime.Now.AddDays(-2);
+            list[^1].Approvals.Add(Step(AssetStep.Supervisor, "Supervisor", "Approved", "Demo Supervisor", "Approved for the department.", 9));
+            list[^1].Approvals.Add(Step(AssetStep.Manager, "Manager", "Approved", "Demo Manager", "Approved for the department.", 8));
+            list[^1].Approvals.Add(Step(AssetStep.ITSecretary, "ITSecretary", "Approved", "Demo IT Secretary", "Chose the Epson EB-X51 projector.", 7));
+            list[^1].Approvals.Add(Step(AssetStep.IT, "IT", "Approved", "IT Supervisor (demo)", "Confirmed the item and the cost.", 6));
+            list[^1].Approvals.Add(Step(AssetStep.ITManager, "ITManager", "Approved", "Demo IT Manager", "Approved for IT.", 5));
+            list[^1].Approvals.Add(Step(AssetStep.Comptroller, "Comptroller", "Approved", "Demo Comptroller", "Within the branch budget.", 4));
+            list[^1].Approvals.Add(Step(AssetStep.Materials, "Materials", "Approved", "Demo Materials", "PR recorded for the whole request.", 2));
+
+            foreach (var r in list) r.Approvals.Sort((a, b) => a.StepOrder.CompareTo(b.StepOrder));
             foreach (var r in list) r.Approvals.Sort((a, b) => a.StepOrder.CompareTo(b.StepOrder));
             return list;
         }

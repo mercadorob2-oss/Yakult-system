@@ -133,6 +133,41 @@ public sealed class AssetRequestListItem
     public bool IsReplacement => string.Equals(RequestType, "Replacement", StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>One cartridge/consumable submission (all its request rows) on the Request Forms landing page.</summary>
+public sealed class CartridgeRequestListItem
+{
+    public string NumberDisplay { get; set; } = string.Empty;
+    public string ItemSummary { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime CreatedDate { get; set; }
+    public string DestinationBranch { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// One row in the unified "My requests" list on the Request Forms landing page: an asset
+/// request and a cartridge submission look the same there, only the link target differs.
+/// </summary>
+public sealed class MyRequestListItem
+{
+    public string Number { get; set; } = string.Empty;
+    public string TypeLabel { get; set; } = string.Empty;
+    public bool IsReplacement { get; set; }
+    public string StatusLabel { get; set; } = string.Empty;
+    /// <summary>CSS tone modifier: ok / wait / bad / off.</summary>
+    public string Tone { get; set; } = "off";
+    /// <summary>Chip filter group: open / approved / closed.</summary>
+    public string Group { get; set; } = "closed";
+    public string ItemSummary { get; set; } = string.Empty;
+    public DateTime CreatedDate { get; set; }
+    public string? Branch { get; set; }
+    public string Controller { get; set; } = string.Empty;
+    public string Action { get; set; } = string.Empty;
+    public int? RouteId { get; set; }
+    /// <summary>Asset rows show the 8-step progress mini-bar; cartridge rows do not.</summary>
+    public bool ShowProgress { get; set; }
+    public int ProgressStep { get; set; }
+}
+
 public sealed class AssetRequestLine
 {
     public string? ReplacesName { get; set; }
@@ -362,6 +397,10 @@ public sealed class RequestFormsIndexViewModel
     public bool IsDemoData { get; set; }
     public AssetRequester? Requester { get; set; }
     public List<AssetRequestListItem> Requests { get; set; } = new();
+    /// <summary>The signed-in user's own cartridge/consumable submissions, grouped by submission.</summary>
+    public List<CartridgeRequestListItem> CartridgeRequests { get; set; } = new();
+    /// <summary>Asset + cartridge requests merged into the one "My requests" list, newest first.</summary>
+    public List<MyRequestListItem> AllRequests { get; set; } = new();
     public string? NotLinkedMessage { get; set; }
     /// <summary>True for a visitor who has not signed in: the list of forms is shown, with no requests and no personal details.</summary>
     public bool IsSignedOut { get; set; }
@@ -407,7 +446,12 @@ public static class RequestFormCatalog
                     "Request a replacement",
                     "An asset you use is broken or no longer works. IT assesses it before the request is approved.",
                     "Department Supervisor, Manager, then IT Secretary, IT assessment, IT Manager and Comptroller approval, then Materials",
-                    "AssetRequest", "Replacement", "swap")
+                    "AssetRequest", "Replacement", "swap"),
+                new RequestFormInfo(
+                    "Request a cartridge or consumable",
+                    "Ask for a printer cartridge, ink, printerhead or toner. Pick the model and quantity, and your department approver authorizes it.",
+                    "You submit, your department approver authorizes, then IT fulfills it",
+                    "CartridgeRequest", "Index", "plus")
             })
     };
 

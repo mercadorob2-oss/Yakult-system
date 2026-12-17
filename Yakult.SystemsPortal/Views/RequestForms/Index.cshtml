@@ -5,10 +5,10 @@
     var success = TempData["RequestFormsSuccess"] as string;
     var groups = RequestFormCatalog.Groups;
     int formCount = RequestFormCatalog.FormCount;
-    var requests = Model.Requests;
+    var requests = Model.AllRequests;
     bool signedOut = Model.IsSignedOut;
-    int approved = requests.Count(r => r.Status == AssetRequestStatus.Approved);
-    string Group(string status) => AssetRequestStatus.IsOpen(status) ? "open" : status == AssetRequestStatus.Approved ? "approved" : "closed";
+    int approved = requests.Count(r => r.Group == "approved");
+    int openCount = requests.Count(r => r.Group == "open");
     string IconPath(string icon) => icon switch
     {
         "swap" => "M4 8h13l-3-3M20 16H7l3 3",
@@ -138,9 +138,9 @@
                     <h2 id="myHeading">My requests</h2>
                     <div class="rf-chips" role="group" aria-label="Filter my requests">
                         <button type="button" class="rf-chip is-active" data-filter="all">All (@requests.Count)</button>
-                        <button type="button" class="rf-chip" data-filter="open">In progress (@Model.OpenCount)</button>
+                        <button type="button" class="rf-chip" data-filter="open">In progress (@openCount)</button>
                         <button type="button" class="rf-chip" data-filter="approved">Approved (@approved)</button>
-                        <button type="button" class="rf-chip" data-filter="closed">Closed (@(requests.Count - Model.OpenCount - approved))</button>
+                        <button type="button" class="rf-chip" data-filter="closed">Closed (@(requests.Count - openCount - approved))</button>
                     </div>
                 </div>
 
@@ -162,30 +162,33 @@
                     <div class="rf-requests" id="requestList">
                         @foreach (var r in requests)
                         {
-                            int step = AssetRequestStatus.ProgressStep(r.Status);
-                            <a class="rf-req rf-req--@AssetRequestStatus.Tone(r.Status)" data-group="@Group(r.Status)"
-                               asp-controller="AssetRequest" asp-action="Details" asp-route-id="@r.AssetRequestId">
+                            <a class="rf-req rf-req--@r.Tone" data-group="@r.Group"
+                               asp-controller="@r.Controller" asp-action="@r.Action" asp-route-id="@r.RouteId">
                                 <div>
                                     <div class="rf-req__top">
-                                        <span class="rf-req__number">@r.RequestNumber</span>
-                                        <span class="rf-type @(r.IsReplacement ? "rf-type--replace" : "")">@(r.IsReplacement ? "Replacement" : "New item")</span>
-                                        <span class="rf-pill rf-pill--@AssetRequestStatus.Tone(r.Status)">@AssetRequestStatus.Short(r.Status)</span>
+                                        <span class="rf-req__number">@r.Number</span>
+                                        <span class="rf-type @(r.IsReplacement ? "rf-type--replace" : "")">@r.TypeLabel</span>
+                                        <span class="rf-pill rf-pill--@r.Tone">@r.StatusLabel</span>
                                     </div>
                                     <p class="rf-req__item">@r.ItemSummary</p>
-                                    <p class="rf-req__meta">Submitted @PortalDisplayTime.Format(r.CreatedDate)</p>
+                                    <p class="rf-req__meta">Submitted @PortalDisplayTime.Format(r.CreatedDate)@(string.IsNullOrWhiteSpace(r.Branch) ? "" : $" · {r.Branch}")</p>
                                 </div>
-                                <span class="rf-req__go">View <span aria-hidden="true">&rarr;</span></span>
-                                <div class="rf-req__mini" aria-hidden="true">
-                                    @for (int i = 1; i <= 8; i++)
-                                    {
-                                        <i class="@((r.Status == AssetRequestStatus.Approved || i < step) ? "is-on" : (i == step ? "is-now" : ""))"></i>
-                                    }
-                                </div>
+                                <span class="rf-req__go">@(r.TypeLabel == "Cartridge" ? "Track" : "View") <span aria-hidden="true">&rarr;</span></span>
+                                @if (r.ShowProgress)
+                                {
+                                    <div class="rf-req__mini" aria-hidden="true">
+                                        @for (int i = 1; i <= 8; i++)
+                                        {
+                                            <i class="@((r.Tone == "ok" || i < r.ProgressStep) ? "is-on" : (i == r.ProgressStep ? "is-now" : ""))"></i>
+                                        }
+                                    </div>
+                                }
                             </a>
                         }
                     </div>
                 }
             </section>
+
             }
         }
     </div>

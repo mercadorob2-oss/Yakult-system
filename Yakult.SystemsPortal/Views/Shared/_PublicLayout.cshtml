@@ -58,7 +58,7 @@
                     </div>
                 </details>
                 <a asp-controller="Public" asp-action="Services" aria-current="@Current("Services")">Services &amp; Portals</a>
-                <a asp-controller="RequestForms" asp-action="Index" aria-current="@(ViewContext.RouteData.Values["controller"]?.ToString() is "RequestForms" or "AssetRequest" ? "page" : "false")">Request Forms</a>
+                <a asp-controller="RequestForms" asp-action="Index" aria-current="@(ViewContext.RouteData.Values["controller"]?.ToString() is "RequestForms" or "AssetRequest" or "CartridgeRequest" ? "page" : "false")">Request Forms</a>
                 <a asp-controller="Public" asp-action="Help" aria-current="@Current("Help")">IT Help</a>
                 @if (isDemoModeAvailable && isSignedIn && canUseDemoMode)
                 {

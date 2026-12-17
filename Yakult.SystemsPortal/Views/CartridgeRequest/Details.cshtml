@@ -1,0 +1,56 @@
+@model Yakult.SystemsPortal.Models.ViewModels.PortalRequestStatusViewModel
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Cartridge request details";
+}
+<link rel="stylesheet" href="~/css/request-forms.css" asp-append-version="true" />
+
+<header class="faq-hero faq-hero--policy">
+    <div class="portal-container faq-hero__inner">
+        <div>
+            <nav class="rf-crumbs" aria-label="Breadcrumb">
+                <a asp-controller="RequestForms" asp-action="Index">Request Forms</a><span aria-hidden="true">/</span>
+                <span>IT Forms</span><span aria-hidden="true">/</span>
+                <a asp-controller="CartridgeRequest" asp-action="MyRequests">My Submitted Requests</a><span aria-hidden="true">/</span>
+                <span aria-current="page">Request #@Model.ReqId</span>
+            </nav>
+            <span class="portal-eyebrow">IT Forms</span>
+            <h1>Request #@Model.ReqId</h1>
+            <p>@Model.Status</p>
+        </div>
+    </div>
+</header>
+
+<main class="rf-main">
+    <div class="portal-container">
+        <div class="rf-stack rf-cartridge">
+            <div class="rf-card">
+                <dl class="rf-review">
+                    <div><dt>Status</dt><dd>@Model.Status</dd></div>
+                    <div><dt>Date requested</dt><dd>@Model.DateRequested.ToString("MMMM dd, yyyy h:mm tt")</dd></div>
+                    <div><dt>Item</dt><dd>@(Model.CartridgeName ?? Model.ItemName)</dd></div>
+                    <div><dt>Model</dt><dd>@(Model.ItemModelNumber ?? "—")</dd></div>
+                    <div><dt>Quantity</dt><dd>@Model.Quantity</dd></div>
+                    <div><dt>Returned empties</dt><dd>Good: @Model.GoodEmptyQty, Damaged: @Model.DamagedEmptyQty</dd></div>
+                    <div><dt>Distribution</dt><dd>@Model.DistributionMethod</dd></div>
+                    <div><dt>Set code</dt><dd>@(Model.SetCode ?? "—")</dd></div>
+                    <div><dt>Employee</dt><dd>@Model.DestinationEmployeeName</dd></div>
+                    <div><dt>Branch</dt><dd>@Model.DestinationBranch</dd></div>
+                    <div><dt>Department</dt><dd>@Model.DestinationDepartment</dd></div>
+                    <div><dt>Company</dt><dd>@Model.DestinationCompany</dd></div>
+                    @if (!string.IsNullOrWhiteSpace(Model.FullRemarks))
+                    {
+                        <div class="is-wide"><dt>Remarks</dt><dd>@Model.FullRemarks</dd></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.FullDescription))
+                    {
+                        <div class="is-wide"><dt>Description</dt><dd>@Model.FullDescription</dd></div>
+                    }
+                </dl>
+                <div class="rf-actions">
+                    <a class="portal-button" asp-controller="CartridgeRequest" asp-action="MyRequests">Back to my requests</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>

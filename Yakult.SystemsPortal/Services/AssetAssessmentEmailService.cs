@@ -35,6 +35,7 @@ public sealed class AssetAssessmentEmailService(
         string mailbox = configuration["AssetAssessment:Mailbox"] ?? DefaultMailbox;
 
         var emailed = new List<string>();
+        bool paused = false;
         IReadOnlyList<AssetEmailRecipient> recipients = Array.Empty<AssetEmailRecipient>();
         try
         {
@@ -62,6 +63,12 @@ public sealed class AssetAssessmentEmailService(
                 emailed.Add(person.Name);
                 status = "Sent";
             }
+            catch (MailPausedException)
+            {
+                paused = true;
+                status = "Skipped";
+                detail = "Mail is paused. Not sent.";
+            }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Could not email {To} about the assessment of {Number}.", person.Address, requestNumber);
@@ -82,6 +89,13 @@ public sealed class AssetAssessmentEmailService(
             mailboxStatus = "Sent";
             mailboxDetail = $"IT support mailbox: {mailbox}";
         }
+        catch (MailPausedException)
+        {
+            paused = true;
+            mailboxSent = false;
+            mailboxStatus = "Skipped";
+            mailboxDetail = "Mail is paused. Not sent.";
+        }
         catch (Exception ex)
         {
             mailboxSent = false;
@@ -93,8 +107,8 @@ public sealed class AssetAssessmentEmailService(
 
         string who = emailed.Count > 0
             ? $"IT Supervisors emailed: {string.Join(", ", emailed)}."
-            : "No IT Supervisor could be emailed (no email address on file).";
-        string box = mailboxSent ? $"The IT support mailbox ({mailbox}) was emailed too." : "The IT support mailbox could not be emailed.";
+            : paused ? "Email is paused, so no IT Supervisor was emailed." : "No IT Supervisor could be emailed (no email address on file).";
+        string box = mailboxSent ? $"The IT support mailbox ({mailbox}) was emailed too." : paused ? "Email is paused, so the IT support mailbox was not emailed." : "The IT support mailbox could not be emailed.";
         return new RequestFormsNotificationResult(emailed.Count > 0 || mailboxSent, $"{who} {box}");
     }
 

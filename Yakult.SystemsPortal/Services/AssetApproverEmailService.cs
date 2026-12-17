@@ -23,6 +23,12 @@ public interface IApproverMailTransport
     Task SendAsync(string to, string subject, string htmlBody);
 }
 
+/// <summary>Thrown when mail is paused. The caller records the email as skipped, not sent.</summary>
+public sealed class MailPausedException : Exception
+{
+    public MailPausedException() : base("Mail is paused. Nothing was sent.") { }
+}
+
 /// <summary>Plain SMTP, using the same HelpIt:Email settings as the IT notification.</summary>
 public sealed class HelpItApproverMailTransport(IConfiguration configuration, IMailSendingPause mailPause, ILogger<HelpItApproverMailTransport> logger) : IApproverMailTransport
 {
@@ -34,7 +40,7 @@ public sealed class HelpItApproverMailTransport(IConfiguration configuration, IM
         if (await mailPause.IsPausedAsync())
         {
             logger.LogWarning("[ApproverEmail] mail is paused - email to {To} not sent", to);
-            return;
+            throw new MailPausedException();
         }
 
         var settings = configuration.GetSection("HelpIt:Email");
@@ -154,6 +160,12 @@ public sealed class AssetApproverEmailService(
                 {
                     await transport.SendAsync(item.Address, subject, item.Body);
                     logger.LogInformation("Approver email for {Number} sent to {To}.", requestNumber, item.Address);
+                }
+                catch (MailPausedException)
+                {
+                    item.Status = "Skipped";
+                    item.Detail = "Mail is paused. Not sent.";
+                    logger.LogInformation("Approver email for {Number} not sent to {To}: mail is paused.", requestNumber, item.Address);
                 }
                 catch (Exception ex)
                 {

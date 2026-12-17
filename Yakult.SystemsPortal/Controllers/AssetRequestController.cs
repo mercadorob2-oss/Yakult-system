@@ -301,13 +301,8 @@ public sealed class AssetRequestController : Controller
             _logger.LogInformation("{Requester} submitted {Type} asset request {Number}.", requester.Name, input.RequestType, number);
             string detailsUrl = Url.Action(nameof(Details), "AssetRequest", new { id }, Request.Scheme)!;
             RequestFormsNotificationResult mail;
-            if (isReplacement)
-            {
-                mail = await _assessmentMail.SendAsync(id, number, requester.Name,
-                    string.Join(", ", new[] { requester.DepartmentName, requester.BranchName }.Where(x => !string.IsNullOrWhiteSpace(x))),
-                    justification, assets.Select(a => a.Name).ToList());
-            }
-            else if (route.StartsWithSupervisor)
+            // Replacements follow the same chain as new items, so the supervisor is told in the portal and by email, as for a new item.
+            if (route.StartsWithSupervisor)
             {
                 // IT only receives the request after the department Supervisor has signed it.
                 await _repository.NotifySupervisorsAsync(id, number, requester.Name, summary);

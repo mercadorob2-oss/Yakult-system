@@ -60,6 +60,12 @@ builder.Services.AddScoped<IAccountAdministrationRepository, AccountAdministrati
 builder.Services.AddScoped<IHelpItRepository, HelpItRepository>();
 builder.Services.AddScoped<IHelpItNotificationService, HelpItNotificationService>();
 builder.Services.AddScoped<IAssetRequestRepository, AssetRequestRepository>();
+// Cartridge/consumable request forms (copied from the Request Portal; logic unchanged).
+builder.Services.AddScoped<IRequestRepository, RequestRepository>();
+builder.Services.AddScoped<ICartridgeAuthorizationWebRepository, CartridgeAuthorizationWebRepository>();
+builder.Services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
+builder.Services.AddScoped<IRequesterPortalService, RequesterPortalService>();
+builder.Services.AddScoped<ICartridgeRequestEmailService, CartridgeRequestEmailService>();
 builder.Services.AddScoped<IRequesterResolver, RequesterResolver>();
 builder.Services.AddScoped<IRequestFormsNotificationService, RequestFormsNotificationService>();
 builder.Services.AddScoped<IApproverMailTransport, HelpItApproverMailTransport>();
