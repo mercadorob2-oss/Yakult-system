@@ -165,14 +165,11 @@ namespace Inventory.RequestPortal.Repositories
                     }
                 }
 
-                // Materials Section employees who hold an approver title (any role) sign the Materials step.
+                // Any active Materials Section employee can process the Materials step (encode the PR).
                 const string materialsSql = @"
                     SELECT CASE WHEN EXISTS (
                         SELECT 1 FROM dbo.Employee e
                         JOIN dbo.Department d ON d.DeptId = e.DeptId AND d.Name = 'Materials Section'
-                        JOIN dbo.ApprovalRoleTitle art
-                          ON art.IsActive = 1
-                         AND UPPER(LTRIM(RTRIM(art.PositionTitle))) = UPPER(LTRIM(RTRIM(e.Position)))
                         WHERE e.EmpId = @EmpId AND ISNULL(e.Active, 1) = 1) THEN 1 ELSE 0 END";
                 using (var mat = new SqlCommand(materialsSql, con))
                 {

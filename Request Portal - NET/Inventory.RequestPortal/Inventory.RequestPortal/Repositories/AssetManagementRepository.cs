@@ -973,6 +973,19 @@ namespace Inventory.RequestPortal.Repositories
                     await cmd.ExecuteNonQueryAsync();
                 }
 
+                // The old asset leaves the requester. Release its set: no holder, department or branch now, because IT holds it.
+                // ReceivedById becomes the IT actor, so the requester no longer ranks the asset as assigned to them.
+                using (var cmd = new SqlCommand(@"
+                    UPDATE s SET CurrentEmployeeId = NULL, CurrentDepartmentId = NULL, CurrentBranchId = NULL, ReceivedById = @ReceivedBy
+                    FROM dbo.[Set] s
+                    WHERE s.CurrentEmployeeId IS NOT NULL
+                      AND s.SetId IN (SELECT si.SetId FROM dbo.SetItem si WHERE si.ItemId = @ItemId);", con, tx))
+                {
+                    cmd.Parameters.AddWithValue("@ItemId", itemId);
+                    cmd.Parameters.AddWithValue("@ReceivedBy", (object?)actor.EmployeeId ?? DBNull.Value);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
                 if (decision == "Keep")
                 {
                     await AuditAsync(con, tx, itemId, serial, "Asset Returned", "IN", "AssetRequest", input.AssetRequestId,

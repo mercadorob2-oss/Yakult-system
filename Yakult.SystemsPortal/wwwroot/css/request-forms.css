@@ -209,7 +209,7 @@
 .rf-dept__forms li { border-top: 1px solid #eef1f4; }
 .rf-dept__forms li:first-child { border-top: 0; }
 @media (min-width: 760px) { .rf-dept__forms li + li { border-left: 1px solid #eef1f4; border-top: 0; } }
-.rf-dept__form { display: flex; align-items: flex-start; gap: 16px; height: 100%; padding: 22px 26px; color: inherit; text-decoration: none; transition: background .15s; }
+.rf-dept__form { display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 24px 26px; color: inherit; text-decoration: none; transition: background .15s; }
 .rf-dept__form:hover, .rf-dept__form:focus-visible { background: #fff8f8; outline: none; }
 .rf-dept__formicon { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--portal-red-soft); color: var(--portal-red-dark); }
 .rf-dept__formicon svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -217,9 +217,9 @@
 .rf-dept__formtext strong { color: var(--portal-navy); font-size: 1.1rem; }
 .rf-dept__formtext span { color: #33415c; font-size: .9rem; line-height: 1.5; }
 .rf-dept__formtext small { padding-top: 8px; border-top: 1px dashed var(--portal-line); color: var(--portal-muted); font-size: .78rem; }
-.rf-dept__go { align-self: center; flex: 0 0 auto; color: var(--portal-red-dark); font-weight: 800; white-space: nowrap; }
+.rf-dept__go { margin-top: auto; padding-top: 6px; flex: 0 0 auto; color: var(--portal-red-dark); font-weight: 800; white-space: nowrap; }
 .rf-dept__form:hover .rf-dept__go { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 620px) { .rf-dept__head { flex-wrap: wrap; } .rf-dept__form { flex-wrap: wrap; } .rf-dept__go { margin-left: 58px; } }
+@media (max-width: 620px) { .rf-dept__head { flex-wrap: wrap; } }
 /* ───────── Polish: breadcrumbs, inline errors, side links, hero path ───────── */
 .rf-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; color: var(--portal-muted); font-size: .8rem; font-weight: 600; }
 .rf-crumbs a { color: var(--portal-red-dark); text-decoration: none; }
@@ -294,3 +294,136 @@
 .rf-alert .rf-signin { margin-left: auto; padding: 6px 14px; border-radius: 8px; background: #d50032; color: #fff; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .rf-alert .rf-signin:hover { background: #b0002a; color: #fff; }
 .rf-alert:has(.rf-signin) { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
+/* ───────── Cartridge forms: copied Request Portal markup, styled to match ─────────
+   The cartridge views keep their original class names (form-control, table, btn, …)
+   so the copied markup and inline scripts stay untouched; these scoped rules give
+   those classes the same look as the native rf-* components above. */
+.rf-cartridge .bi { display: none; }
+.rf-cartridge .row { display: flex; flex-wrap: wrap; margin: 0 -12px; }
+.rf-cartridge .row > [class*="col-"] { padding: 0 12px; min-width: 0; }
+.rf-cartridge .col-12, .rf-cartridge .col-sm-12 { flex: 0 0 100%; }
+.rf-cartridge .col-sm-6 { flex: 0 0 50%; }
+.rf-cartridge .col-sm { flex: 1 1 0; }
+@media (min-width: 768px) {
+    .rf-cartridge .col-md-3 { flex: 0 0 25%; }
+    .rf-cartridge .col-md-9 { flex: 0 0 75%; }
+    .rf-cartridge .offset-md-3 { margin-left: 25%; }
+}
+@media (max-width: 767px) {
+    .rf-cartridge .col-md-3, .rf-cartridge .col-md-9, .rf-cartridge .col-sm-6 { flex: 0 0 100%; }
+    .rf-cartridge .offset-md-3 { margin-left: 0; }
+}
+.rf-cartridge .g-2 { gap: 8px; }
+.rf-cartridge .g-3 { gap: 16px; }
+.rf-cartridge .col-form-label { font-weight: 700; font-size: .88rem; color: var(--portal-ink); padding-top: 11px; }
+.rf-cartridge .destination-header { margin: 26px 0 16px; color: var(--portal-navy); font-size: 1.05rem; }
+.rf-cartridge .form-control, .rf-cartridge .form-select {
+    width: 100%; padding: 11px 13px; border: 1px solid rgba(15, 23, 42, .18); border-radius: 10px;
+    font: inherit; font-size: .95rem; background: #fff; color: var(--portal-ink);
+}
+.rf-cartridge .form-control:focus, .rf-cartridge .form-select:focus { outline: none; border-color: var(--portal-red); box-shadow: 0 0 0 3px rgba(215, 25, 32, .14); }
+.rf-cartridge .form-control-sm, .rf-cartridge .form-select-sm { padding: 8px 10px; font-size: .88rem; }
+.rf-cartridge .bg-light { background: #eef2f6; }
+.rf-cartridge .form-text { display: block; margin-top: 4px; color: var(--portal-muted); font-size: .8rem; }
+.rf-cartridge .form-check { display: inline-flex; align-items: center; gap: 8px; margin-right: 18px; }
+.rf-cartridge .form-check-input { width: 17px; height: 17px; accent-color: var(--portal-red); }
+.rf-cartridge .form-check-label { font-weight: 600; font-size: .92rem; }
+.rf-cartridge .position-relative { position: relative; }
+.rf-cartridge .pe-4 { padding-right: 28px; }
+.rf-cartridge .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 22px;
+    border: 1px solid transparent; border-radius: 10px; font: inherit; font-size: .92rem; font-weight: 700;
+    cursor: pointer; text-decoration: none; background: var(--portal-soft); color: var(--portal-ink);
+}
+.rf-cartridge .btn-primary { background: var(--portal-red); color: #fff; }
+.rf-cartridge .btn-primary:hover { background: var(--portal-red-dark); }
+.rf-cartridge .btn-secondary { background: #e8edf2; color: var(--portal-ink); }
+.rf-cartridge .btn-success { background: #177245; color: #fff; }
+.rf-cartridge .btn-success:hover { background: #125c37; }
+.rf-cartridge .btn-outline-secondary { background: #fff; border-color: #c3ccd4; color: #475569; }
+.rf-cartridge .btn-outline-danger { background: #fff; border-color: #e5b4b8; color: #b0141c; }
+.rf-cartridge .btn-sm { padding: 7px 14px; font-size: .85rem; border-radius: 8px; }
+.rf-cartridge .btn-link { background: none; border: 0; color: var(--portal-red-dark); padding: 4px 6px; }
+.rf-cartridge .btn-close { border: 0; background: none; font-size: 1.15rem; line-height: 1; cursor: pointer; color: inherit; }
+.rf-cartridge .d-grid { display: grid; }
+@media (min-width: 576px) { .rf-cartridge .d-sm-flex { display: flex; } }
+.rf-cartridge .alert { padding: 13px 16px; border-radius: 12px; font-size: .9rem; line-height: 1.5; margin-bottom: 16px; }
+.rf-cartridge .alert-info { background: #eef4fb; border: 1px solid #bcd4ea; color: #1d4a7c; }
+.rf-cartridge .alert-success { background: #eef9f1; border: 1px solid #b7e0c3; color: #17602f; }
+.rf-cartridge .alert-danger { background: #fff1f1; border: 1px solid #f1b8bb; color: #8f1219; }
+.rf-cartridge .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: var(--portal-soft); color: var(--portal-ink); }
+.rf-cartridge .bg-danger { background: var(--portal-red); color: #fff; }
+.rf-cartridge .text-bg-success { background: #177245; color: #fff; }
+.rf-cartridge .rounded-pill { border-radius: 999px; }
+.rf-cartridge .rounded { border-radius: 10px; }
+.rf-cartridge .card { border: 1px solid rgba(15, 23, 42, .08); border-radius: 18px; background: #fff; box-shadow: 0 10px 34px rgba(15, 31, 50, .05); }
+.rf-cartridge .card-header { display: flex; align-items: center; padding: 16px 22px; border-bottom: 1px solid var(--portal-line); background: #fff; border-radius: 18px 18px 0 0; }
+.rf-cartridge .card-body { padding: 22px 24px; }
+.rf-cartridge .table-responsive { overflow-x: auto; }
+.rf-cartridge .table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.rf-cartridge .table th, .rf-cartridge .table td { padding: 10px 12px; border-bottom: 1px solid var(--portal-line); text-align: left; vertical-align: middle; }
+.rf-cartridge .table thead th { color: var(--portal-muted); font-weight: 700; }
+.rf-cartridge .table-bordered th, .rf-cartridge .table-bordered td { border: 1px solid var(--portal-line); }
+.rf-cartridge .table-hover tbody tr:hover { background: #f8fafc; }
+.rf-cartridge .table-sm th, .rf-cartridge .table-sm td { padding: 7px 10px; font-size: .88rem; }
+.rf-cartridge .table-light thead { background: #f1f5f9; }
+.rf-cartridge .pagination { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.rf-cartridge .page-item { list-style: none; }
+.rf-cartridge .d-flex { display: flex; }
+.rf-cartridge .d-block { display: block; }
+.rf-cartridge .d-none { display: none !important; }
+.rf-cartridge .flex-wrap { flex-wrap: wrap; }
+.rf-cartridge .flex-grow-1 { flex-grow: 1; }
+.rf-cartridge .flex-shrink-0 { flex-shrink: 0; }
+.rf-cartridge .align-items-center { align-items: center; }
+.rf-cartridge .align-items-start { align-items: flex-start; }
+.rf-cartridge .align-middle { vertical-align: middle; }
+.rf-cartridge .justify-content-between { justify-content: space-between; }
+.rf-cartridge .gap-2 { gap: 8px; }
+.rf-cartridge .gap-3 { gap: 12px; }
+.rf-cartridge .text-center { text-align: center; }
+.rf-cartridge .text-muted { color: var(--portal-muted); }
+.rf-cartridge .text-danger { color: #b0141c; }
+.rf-cartridge .text-success { color: #177245; }
+.rf-cartridge .text-warning { color: #b7791f; }
+.rf-cartridge .text-primary { color: #1d4a7c; }
+.rf-cartridge .text-secondary { color: #64748b; }
+.rf-cartridge .text-white { color: #fff; }
+.rf-cartridge .text-uppercase { text-transform: uppercase; }
+.rf-cartridge .fw-bold { font-weight: 800; }
+.rf-cartridge .fw-semibold { font-weight: 650; }
+.rf-cartridge .fw-normal { font-weight: 400; }
+.rf-cartridge .small { font-size: .82rem; }
+.rf-cartridge .fs-5 { font-size: 1.1rem; }
+.rf-cartridge .fs-6 { font-size: .98rem; }
+.rf-cartridge .lh-1 { line-height: 1; }
+.rf-cartridge .mb-0 { margin-bottom: 0; }
+.rf-cartridge .mb-1 { margin-bottom: 6px; }
+.rf-cartridge .mb-2 { margin-bottom: 10px; }
+.rf-cartridge .mb-3 { margin-bottom: 16px; }
+.rf-cartridge .mb-4 { margin-bottom: 22px; }
+.rf-cartridge .mt-1 { margin-top: 6px; }
+.rf-cartridge .mt-2 { margin-top: 10px; }
+.rf-cartridge .mt-4 { margin-top: 22px; }
+.rf-cartridge .my-2 { margin-top: 12px; margin-bottom: 12px; }
+.rf-cartridge .me-1 { margin-right: 6px; }
+.rf-cartridge .me-2 { margin-right: 10px; }
+.rf-cartridge .ms-auto { margin-left: auto; }
+.rf-cartridge .px-3 { padding-left: 14px; padding-right: 14px; }
+.rf-cartridge .px-4 { padding-left: 20px; padding-right: 20px; }
+.rf-cartridge .py-2 { padding-top: 9px; padding-bottom: 9px; }
+.rf-cartridge .py-3 { padding-top: 13px; padding-bottom: 13px; }
+.rf-cartridge .py-5 { padding-top: 42px; padding-bottom: 42px; }
+.rf-cartridge .p-0 { padding: 0; }
+.rf-cartridge .border-top { border-top: 1px solid var(--portal-line); }
+.rf-cartridge .border-bottom { border-bottom: 1px solid var(--portal-line); }
+.rf-cartridge .border { border: 1px solid var(--portal-line); }
+.rf-cartridge .bg-white { background: #fff; }
+.rf-cartridge .list-unstyled { list-style: none; margin: 0; padding: 0; }
+.rf-cartridge .display-1 { font-size: 2.2rem; }
+.rf-cartridge .shadow-sm { box-shadow: 0 6px 18px rgba(15, 31, 50, .06); }
+.rf-cartridge .fade, .rf-cartridge .show { opacity: 1; }
+@media (max-width: 767px) { .rf-cartridge .d-md-table-cell { display: none; } }
+.rf-cartridge .qty-helper-container { margin-top: 6px; color: var(--portal-muted); font-size: .82rem; }
+.rf-cartridge .remove-row { padding: 4px 10px; }

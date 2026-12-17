@@ -100,6 +100,8 @@ namespace Inventory.RequestPortal.Controllers
             if (access.SeesAll) return true;
             if (actor.EmployeeId.HasValue && r.RequesterEmpId == actor.EmployeeId.Value) return true;
             if ((access.IsSupervisor || access.IsManager) && actor.CompanyId == r.ComId && actor.BranchId == r.BranchId && actor.DepartmentId == r.DepartmentId) return true;
+            // The Materials queue is company-wide (GetQueueAsync), so a Materials signer must also be able to open those requests.
+            if (access.IsMaterials && r.Status == AssetRequestStatus.PendingMaterials) return true;
             return r.Approvals.Any(a => a.ApproverUserId == actor.UserId);
         }
 
@@ -115,8 +117,9 @@ namespace Inventory.RequestPortal.Controllers
             var vm = new AssetRequestIndexViewModel { Access = access };
             if (_demo.IsEnabled)
             {
-                var (dsup, dit, dmgr, dcomp) = _demo.PendingCounts();
+                var (dsup, dit, dmgr, dcomp, ditm, dsec, dmat) = _demo.PendingCounts();
                 vm.PendingSupervisor = dsup; vm.PendingIT = dit; vm.PendingManager = dmgr; vm.PendingComptroller = dcomp;
+                vm.PendingITManager = ditm; vm.PendingITSecretary = dsec; vm.PendingMaterials = dmat;
             }
             else if (actor != null && access.HasAnyRole)
             {
