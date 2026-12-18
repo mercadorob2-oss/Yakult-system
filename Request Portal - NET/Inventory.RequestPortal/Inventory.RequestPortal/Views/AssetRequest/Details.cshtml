@@ -52,6 +52,10 @@
         @if (req.Status == AssetRequestStatus.Approved)
         {
             <a asp-action="Print" asp-route-id="@req.AssetRequestId" target="_blank" class="btn btn-sm btn-outline-danger"><i class="bi bi-printer"></i> Print approved copy</a>
+            @if (ViewBag.AssetDemo == true)
+            {
+                <a asp-controller="AssetManagement" asp-action="Fulfill" asp-route-id="@req.AssetRequestId" class="btn btn-sm btn-outline-danger"><i class="bi bi-box-seam"></i> Asset Management (demo)</a>
+            }
         }
     </div>
 

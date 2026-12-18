@@ -1,0 +1,143 @@
+@model Inventory.RequestPortal.Models.ViewModels.FulfillmentDetailsViewModel
+@using Inventory.RequestPortal.Models.ViewModels
+@{
+    Layout = null;
+    var req = Model.Request;
+    bool isDemo = ViewBag.IsDemoAm == true;
+    var issuedUnits = Model.Lines.SelectMany(l => l.Units).Where(u => u.IsIssued).ToList();
+    var signedUnit = issuedUnits.FirstOrDefault(u => u.HasSignature);
+    var receiverName = signedUnit?.ReceiverName;
+    if (string.IsNullOrWhiteSpace(receiverName)) receiverName = signedUnit?.IssuedToName;
+    if (string.IsNullOrWhiteSpace(receiverName)) receiverName = req.RequesterName;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asset Management @req.RequestNumber</title>
+    <link rel="stylesheet" href="~/css/asset-print.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="toolbar">
+        <a asp-action="Fulfill" asp-route-id="@req.AssetRequestId">Back to Asset Management</a>
+        <button type="button" class="primary" onclick="window.print()">Print</button>
+    </div>
+
+    <div class="sheet">
+        @if (isDemo)
+        {
+            <div class="watermark">DEMO</div>
+        }
+        <h1>ASSET MANAGEMENT</h1>
+        <div class="sub">@req.RequestNumber &middot; @(req.IsReplacement ? "Replacement" : "New item") &middot; @FulfillmentStage.Display(Model.Stage)@(isDemo ? " · DEMO DATA" : "")</div>
+        <hr class="rule" />
+
+        <table class="meta">
+            <tr><td>Requested by</td><td><strong>@req.RequesterName</strong>@(string.IsNullOrWhiteSpace(req.RequesterPosition) ? "" : ", " + req.RequesterPosition)</td></tr>
+            <tr><td>Department</td><td>@req.DepartmentName</td></tr>
+            <tr><td>Branch / Company</td><td>@req.BranchName, @req.CompanyName</td></tr>
+            <tr><td>Date requested</td><td>@req.CreatedDate.ToLocalTime().ToString("MMMM d, yyyy")</td></tr>
+            <tr><td>Date approved</td><td>@(req.CompletedDate.HasValue ? req.CompletedDate.Value.ToLocalTime().ToString("MMMM d, yyyy") : "-")</td></tr>
+            @if (!string.IsNullOrWhiteSpace(req.PurchaseRequestNo)) { <tr><td>Purchase request</td><td>@req.PurchaseRequestNo</td></tr> }
+        </table>
+
+        <h2>Received &amp; issued units</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Decided item</th>
+                    <th>Received as (name / model)</th>
+                    <th>Serial</th>
+                    <th>Category</th>
+                    <th style="width:90px;">Amount</th>
+                    <th>Status</th>
+                    <th>Issued to</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in Model.Lines)
+                {
+                    if (l.Units.Count == 0)
+                    {
+                        <tr>
+                            <td>@l.Description@(string.IsNullOrWhiteSpace(l.Model) ? "" : $" ({l.Model})")</td>
+                            <td colspan="6"><em>Not yet received (@l.Remaining more expected)</em></td>
+                        </tr>
+                    }
+                    foreach (var u in l.Units)
+                    {
+                        <tr>
+                            <td>@l.Description@(string.IsNullOrWhiteSpace(l.Model) ? "" : $" ({l.Model})")</td>
+                            <td>
+                                @u.ItemName
+                                @if (!string.IsNullOrWhiteSpace(u.ModelNumber)) { <div>Model @u.ModelNumber</div> }
+                                @if (!string.IsNullOrWhiteSpace(u.SetCode)) { <div>@u.SetCode</div> }
+                            </td>
+                            <td>@(u.SerialNumber ?? "-")</td>
+                            <td>@(l.CategoryName ?? "-")</td>
+                            <td>@(l.Amount.HasValue ? l.Amount.Value.ToString("N2") : "-")</td>
+                            <td>@(u.IsIssued ? "Issued" : "In stock")</td>
+                            <td>@(u.IsIssued ? (u.IssuedToName ?? u.ReceiverName ?? req.RequesterName) + (u.IssuedAt.HasValue ? $" — {u.IssuedAt.Value.ToLocalTime():MMMM d, yyyy}" : "") : "-")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        @if (Model.Lines.Any(l => l.IsReplacement))
+        {
+            <h2>Replaced assets taken back</h2>
+            <table>
+                <thead>
+                    <tr><th>Old asset</th><th>Serial</th><th>Decision</th><th>Returned</th><th>Returned by</th><th>Received by (IT)</th><th style="width:90px;">Sale amount</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in Model.Lines.Where(x => x.IsReplacement))
+                    {
+                        <tr>
+                            <td>@(l.ReplacesName ?? "Not in the asset register")</td>
+                            <td>@(l.ReplacesSerial ?? "-")</td>
+                            @if (l.Return != null)
+                            {
+                                <td>@l.Return.Decision</td>
+                                <td>@l.Return.ReturnedAt.ToLocalTime().ToString("MMMM d, yyyy")</td>
+                                <td>@(l.Return.ReturnedByName ?? req.RequesterName)</td>
+                                <td>@(l.Return.ReceivedByName ?? "-")</td>
+                                <td>@(l.Return.SaleAmount.HasValue ? l.Return.SaleAmount.Value.ToString("N2") : "-")</td>
+                            }
+                            else
+                            {
+                                <td colspan="5"><em>Not yet taken back</em></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <div class="sign-grid">
+            <div class="sign">
+                <div class="sig-box @(signedUnit != null ? "" : "is-empty")">
+                    @if (signedUnit != null)
+                    {
+                        <span style="font-size:.8rem; color:#5f6d7e;">Signed (signature on file)</span>
+                    }
+                </div>
+                <div class="name @(signedUnit != null ? "" : "is-pending")">@(signedUnit != null ? receiverName : "Awaiting issue")</div>
+                <div class="role">Receiver signature</div>
+                <div class="role date">@(signedUnit?.IssuedAt.HasValue == true ? signedUnit!.IssuedAt!.Value.ToLocalTime().ToString("MMMM d, yyyy") : "")</div>
+            </div>
+            <div class="sign">
+                <div class="sig-box is-empty"></div>
+                <div class="name is-pending">@(Model.SignerFullName)</div>
+                <div class="role">Received &amp; issued by @(string.IsNullOrWhiteSpace(Model.SignerPosition) ? "IT" : Model.SignerPosition)</div>
+            </div>
+        </div>
+
+        <div class="foot">
+            Printed @DateTime.Now.ToString("MMMM d, yyyy h:mm tt") &middot; @req.RequestNumber@(isDemo ? " · DEMO DATA - sample only" : "")
+        </div>
+    </div>
+</body>
+</html>

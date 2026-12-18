@@ -4,7 +4,7 @@
     string title = Model.Queue switch { "issue" => "To Issue", "retrieve" => "To Retrieve", "all" => "All open", _ => "To Receive" };
     ViewData["Title"] = "Asset Management: " + title;
     ViewData["Subtitle"] = "Asset Management: " + title;
-    string Tab(string q) => Model.Queue == q ? "nav-link active" : "nav-link";
+    int allOpen = Model.Counts.ToReceive + Model.Counts.ToIssue + Model.Counts.ToRetrieve;
 }
 <link rel="stylesheet" href="~/css/asset-queue.css" asp-append-version="true" />
 
@@ -13,13 +13,17 @@
 
 <div class="content-padded" style="padding-top:1rem;">
     @await Html.PartialAsync("_Alerts")
+    @if (ViewBag.IsDemoAm == true)
+    {
+        <div class="alert alert-info" role="status"><strong>Demo data.</strong> Receiving, issuing and returns here update nothing in the database.</div>
+    }
 
-    <ul class="nav nav-pills mb-3">
-        <li class="nav-item"><a class="@Tab("receive")" asp-action="Queue" asp-route-queue="receive">To receive</a></li>
-        <li class="nav-item"><a class="@Tab("issue")" asp-action="Queue" asp-route-queue="issue">To issue</a></li>
-        <li class="nav-item"><a class="@Tab("retrieve")" asp-action="Queue" asp-route-queue="retrieve">To retrieve</a></li>
-        <li class="nav-item"><a class="@Tab("all")" asp-action="Queue" asp-route-queue="all">All open</a></li>
-    </ul>
+    <nav class="am-tabs" aria-label="Asset Management queues">
+        <a class="am-tab @(Model.Queue == "receive" ? "is-active" : "")" asp-action="Queue" asp-route-queue="receive">To receive <span class="am-tab__count @(Model.Counts.ToReceive == 0 ? "is-zero" : "")">@Model.Counts.ToReceive</span></a>
+        <a class="am-tab @(Model.Queue == "issue" ? "is-active" : "")" asp-action="Queue" asp-route-queue="issue">To issue <span class="am-tab__count @(Model.Counts.ToIssue == 0 ? "is-zero" : "")">@Model.Counts.ToIssue</span></a>
+        <a class="am-tab @(Model.Queue == "retrieve" ? "is-active" : "")" asp-action="Queue" asp-route-queue="retrieve">To retrieve <span class="am-tab__count @(Model.Counts.ToRetrieve == 0 ? "is-zero" : "")">@Model.Counts.ToRetrieve</span></a>
+        <a class="am-tab @(Model.Queue == "all" ? "is-active" : "")" asp-action="Queue" asp-route-queue="all">All open <span class="am-tab__count @(allOpen == 0 ? "is-zero" : "")">@allOpen</span></a>
+    </nav>
 
     @if (!Model.Ready)
     {
@@ -53,3 +57,4 @@
         </div>
     }
 </div>
+<script src="~/js/tours/asset-management.js" asp-append-version="true"></script>

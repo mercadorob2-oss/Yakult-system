@@ -11,6 +11,10 @@
 
 <div class="content-padded" style="padding-top:.5rem;">
     @await Html.PartialAsync("_Alerts")
+    @if (ViewBag.IsDemoAm == true)
+    {
+        <div class="alert alert-info" role="status"><strong>Demo data.</strong> Receiving, issuing and returns here update nothing in the database.</div>
+    }
 
     <form method="get" asp-action="History" class="row g-2 mb-3 align-items-end">
         <div class="col-12 col-md-6">
@@ -55,3 +59,4 @@
         </div>
     }
 </div>
+<script src="~/js/tours/asset-management.js" asp-append-version="true"></script>

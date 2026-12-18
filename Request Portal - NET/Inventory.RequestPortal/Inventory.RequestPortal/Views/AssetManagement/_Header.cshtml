@@ -8,7 +8,8 @@
         <h1>Requester Portal</h1>
         <p class="subtitle mb-0">@(ViewData["Subtitle"] ?? "Asset Management")</p>
     </div>
-    <div class="ms-auto">
+    <div class="ms-auto d-flex align-items-center gap-1">
+        <button type="button" class="btn btn-link text-white p-0 lh-1" style="font-size:1.25rem; opacity:0.8;" title="Start Guided Tour" aria-label="Start Guided Tour" onclick="window.YakultTour && window.YakultTour.startTourForPage()"><i class="bi bi-question-circle"></i></button>
         @await Html.PartialAsync("_NotificationBell")
     </div>
 </div>

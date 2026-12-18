@@ -23,9 +23,14 @@
 
 <div class="content-padded" style="padding-top:.75rem;">
     @await Html.PartialAsync("_Alerts")
+    @if (ViewBag.IsDemoAm == true)
+    {
+        <div class="alert alert-info" role="status"><strong>Demo data.</strong> Receiving, issuing and returns here update nothing in the database.</div>
+    }
 
-    <div class="mb-3">
+    <div class="mb-3 d-flex align-items-center gap-2">
         <a asp-action="Queue" asp-route-queue="@back" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> Back to the queue</a>
+        <a asp-action="Print" asp-route-id="@req.AssetRequestId" target="_blank" title="Print receiving / issue summary" class="btn btn-sm btn-outline-danger ms-auto"><i class="bi bi-printer"></i> Print receiving / issue summary</a>
     </div>
 
     <div class="card shadow-sm mb-3">
@@ -187,6 +192,7 @@
                 <p class="text-muted small">
                     Tick each unit that arrived and enter its serial number. Each one is added to the inventory as a new item in stock.
                     If IT already registered a unit in the desktop app, tick &ldquo;already registered&rdquo; and enter its serial number to use that item.
+                    <strong>If the decided model, brand or specification is unavailable, change the item name, model, category or amount below to what actually arrived</strong> — the unit is registered exactly as entered. Leave them as shown to receive the decided item.
                 </p>
                 <form asp-action="Receive" method="post" id="receiveForm">
                     <input type="hidden" name="AssetRequestId" value="@req.AssetRequestId" />
@@ -230,11 +236,23 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-md-5">
+                                        <label class="form-label small mb-1">Item name (as received)</label>
+                                        <input type="text" name="Units[@k].Name" class="form-control form-control-sm" maxlength="400" value="@l.Description" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Model / brand / specification (as received)</label>
+                                        <input type="text" name="Units[@k].ModelNumber" class="form-control form-control-sm" maxlength="500" value="@l.Model" placeholder="No model decided" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small mb-1 text-muted">Decided: @l.Description@(string.IsNullOrWhiteSpace(l.Model) ? "" : $" ({l.Model})")</label>
+                                        <div class="small text-muted pt-2">Change the fields above if a substitute arrived.</div>
+                                    </div>
+                                </div>
                                 <details class="mt-2">
-                                    <summary class="small text-muted" style="cursor:pointer;">More details (name, model, warranty, fixed asset no., remarks)</summary>
+                                    <summary class="small text-muted" style="cursor:pointer;">More details (warranty, fixed asset no., remarks)</summary>
                                     <div class="row g-2 mt-1">
-                                        <div class="col-md-4"><label class="form-label small mb-1">Item name</label><input type="text" name="Units[@k].Name" class="form-control form-control-sm" maxlength="400" placeholder="@l.Description" /></div>
-                                        <div class="col-md-3"><label class="form-label small mb-1">Model</label><input type="text" name="Units[@k].ModelNumber" class="form-control form-control-sm" maxlength="500" placeholder="@l.Model" /></div>
                                         <div class="col-md-2"><label class="form-label small mb-1">Warranty (years)</label><input type="number" min="0" max="20" name="Units[@k].WarrantyYears" class="form-control form-control-sm" /></div>
                                         <div class="col-md-3"><label class="form-label small mb-1">Fixed asset no.</label><input type="text" name="Units[@k].FixedAssetNumber" class="form-control form-control-sm" maxlength="400" /></div>
                                         <div class="col-12"><label class="form-label small mb-1">Remarks</label><input type="text" name="Units[@k].Remarks" class="form-control form-control-sm" maxlength="500" /></div>
@@ -355,3 +373,4 @@
         return confirm((d === 'Sell' ? 'Sell' : 'Dispose of') + ' this asset? It will be archived in the asset register.');
     }
 </script>
+<script src="~/js/tours/asset-management.js" asp-append-version="true"></script>

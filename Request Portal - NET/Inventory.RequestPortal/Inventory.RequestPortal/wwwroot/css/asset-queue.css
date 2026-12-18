@@ -245,3 +245,25 @@
         box-shadow: -8px 0 18px rgba(0, 0, 0, .18);
     }
 }
+
+/* ── Asset Management queue tabs (pills with live counts) ── */
+.am-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.am-tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; border: 1px solid #dfe4ea; border-radius: 999px;
+    background: #fff; color: #334155; font-weight: 650; font-size: .92rem;
+    text-decoration: none; transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.am-tab:hover { border-color: #e6a5a8; background: #fff8f8; color: var(--portal-red-dark, #b0002a); text-decoration: none; }
+.am-tab.is-active {
+    background: #d50032; border-color: #d50032; color: #fff;
+    box-shadow: 0 6px 16px rgba(213, 0, 50, .28);
+}
+.am-tab__count {
+    min-width: 24px; text-align: center;
+    padding: 1px 8px; border-radius: 999px;
+    background: #eef2f6; color: #475569;
+    font-size: .78rem; font-weight: 800; line-height: 1.5;
+}
+.am-tab__count.is-zero { opacity: .5; }
+.am-tab.is-active .am-tab__count { background: rgba(255, 255, 255, .25); color: #fff; }
