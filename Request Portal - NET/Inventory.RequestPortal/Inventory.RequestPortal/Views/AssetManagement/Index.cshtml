@@ -11,6 +11,10 @@
 
 <div class="content-padded" style="padding-top:1rem;">
     @await Html.PartialAsync("_Alerts")
+    @if (ViewBag.IsDemoAm == true)
+    {
+        <div class="alert alert-info" role="status"><strong>Demo data.</strong> Receiving, issuing and returns here update nothing in the database.</div>
+    }
 
     <h6 class="text-muted mb-3">When the Comptroller signs an asset request, it comes here. IT receives the units, issues them to the requester or the department, and takes back an asset that was replaced.</h6>
 
@@ -61,3 +65,4 @@
         </a>
     </div>
 </div>
+<script src="~/js/tours/asset-management.js" asp-append-version="true"></script>

@@ -162,6 +162,8 @@ namespace Inventory.RequestPortal.Models.ViewModels
         public string Queue { get; set; } = "receive";
         public List<FulfillmentRow> Rows { get; set; } = new();
         public bool Ready { get; set; } = true;
+        /// <summary>Per-stage counts shown on the queue tabs.</summary>
+        public FulfillmentCounts Counts { get; set; } = new();
     }
 
     public class AssetManagementHistoryViewModel
